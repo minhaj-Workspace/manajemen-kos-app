@@ -22,14 +22,23 @@ async function editKamarAction(formData: FormData) {
   // 2. Validasi Input: Cegah Error 500 (NaN) dari input yang tidak valid
   const rawId = formData.get('id') as string
   const id = parseInt(rawId)
-  const harga = parseFloat(formData.get('harga') as string)
   
   const nomorKamar = formData.get('nomorKamar') as string
   const tipe = formData.get('tipe') as string
   const status = formData.get('status') as string
 
+  // PERBAIKAN: Mengambil input harga berbasis teks (titik) dan mengubahnya murni menjadi angka
+  const hargaRaw = formData.get('harga') as string
+  const harga = parseInt(hargaRaw.replace(/[^0-9]/g, ''), 10) || 0
+
+  const hargaTertibRaw = formData.get('hargaTertib') as string
+  const hargaTertib = parseInt(hargaTertibRaw.replace(/[^0-9]/g, ''), 10) || 0
+
+  const hargaHarianRaw = formData.get('hargaHarian') as string
+  const hargaHarian = parseInt(hargaHarianRaw.replace(/[^0-9]/g, ''), 10) || 0
+
   if (isNaN(id) || isNaN(harga)) {
-    throw new Error('Validasi gagal: ID atau Harga tidak valid.')
+    throw new Error('Validasi gagal: ID atau Harga Dasar tidak valid.')
   }
 
   try {
@@ -40,6 +49,8 @@ async function editKamarAction(formData: FormData) {
         nomorKamar, 
         tipe, 
         harga, 
+        hargaTertib, // Fitur Baru
+        hargaHarian, // Fitur Baru
         // PERBAIKAN: Memaksa format teks menjadi kapital sesuai Enum di database
         status: (status ? status.toUpperCase() : 'TERSEDIA') as 'TERSEDIA' | 'BOOKING' | 'TERISI'
       },
@@ -145,25 +156,45 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
           />
         </div>
 
-        <div>
-          <label className="block mb-2 font-semibold text-sm text-gray-400">Harga per Bulan (Rp)</label>
+        {/* INPUT HARGA DIUBAH KE TEXT (Agar memunculkan pre-fill dengan titik angka yg rapi) */}
+        <div className="pt-2 border-t border-gray-700">
+          <label className="block mb-2 font-semibold text-sm text-gray-400">Harga Dasar (Bulan 1)</label>
           <input 
-            type="number" 
+            type="text" 
             name="harga" 
             required 
-            defaultValue={kamar.harga}
+            defaultValue={kamar.harga ? kamar.harga.toLocaleString('id-ID') : ''}
             className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
           />
         </div>
 
         <div>
+          <label className="block mb-2 font-semibold text-sm text-gray-400">Tarif Penghuni Tertib (Bulan 2+)</label>
+          <input 
+            type="text" 
+            name="hargaTertib" 
+            defaultValue={kamar.hargaTertib ? kamar.hargaTertib.toLocaleString('id-ID') : ''}
+            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+          />
+        </div>
+
+        <div>
+          <label className="block mb-2 font-semibold text-sm text-gray-400">Tarif Sewa Harian (Opsional)</label>
+          <input 
+            type="text" 
+            name="hargaHarian" 
+            defaultValue={kamar.hargaHarian ? kamar.hargaHarian.toLocaleString('id-ID') : ''}
+            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+          />
+        </div>
+
+        <div className="pt-2 border-t border-gray-700">
           <label className="block mb-2 font-semibold text-sm text-gray-400">Status</label>
           <select 
             name="status" 
             defaultValue={kamar.status}
             className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all appearance-none"
           >
-            {/* PERBAIKAN: Value diubah menjadi huruf kapital agar langsung selaras dengan Enum database */}
             <option value="TERSEDIA">Tersedia</option>
             <option value="BOOKING">Booking</option>
             <option value="TERISI">Terisi</option>

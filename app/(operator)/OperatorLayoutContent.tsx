@@ -19,18 +19,30 @@ export default function OperatorLayoutContent({
   const [isSearching, setIsSearching] = useState(false)
   
   const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false) // State khusus menu mobile/tablet
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  // Menutup dropdown profil jika pengguna mengklik di luar area
+  // 1. Menutup dropdown profil atau sidebar mobile jika mengklik di luar atau menekan tombol ESC
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false)
       }
     }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false)
+        setIsMobileSidebarOpen(false)
+      }
+    }
+
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
   }, [])
 
   // Menutup sidebar mobile otomatis saat berpindah halaman
@@ -53,6 +65,7 @@ export default function OperatorLayoutContent({
       backgroundColor: isActive ? '#1e293b' : 'transparent',
       color: isActive ? '#fff' : '#94a3b8',
       border: `1px solid ${isActive ? '#334155' : 'transparent'}`,
+      transition: 'all 0.2s ease-in-out',
     }
   }
 
@@ -79,7 +92,7 @@ export default function OperatorLayoutContent({
         @media (max-width: 1024px) {
           .desktop-sidebar {
             transform: translateX(-100%);
-            transition: transform 0.3s ease-in-out;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
           }
           .desktop-sidebar.mobile-open {
             transform: translateX(0) !important;
@@ -111,7 +124,9 @@ export default function OperatorLayoutContent({
             position: 'fixed',
             inset: 0,
             backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            backdropFilter: 'blur(2px)',
             zIndex: 40,
+            transition: 'opacity 0.3s ease',
           }}
         />
       )}
@@ -130,18 +145,19 @@ export default function OperatorLayoutContent({
           bottom: 0, 
           left: 0, 
           zIndex: 50,
-          transition: 'transform 0.3s ease-in-out'
+          transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
         }}
       >
         <div style={{ padding: '28px 24px', borderBottom: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#fff', margin: 0 }}>
-            ✦ Kos-App <span style={{ fontSize: '10px', backgroundColor: '#38bdf8', color: '#090d16', padding: '3px 6px', borderRadius: '4px' }}>PRO</span>
+          <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            ✦ Kos-App <span style={{ fontSize: '10px', backgroundColor: '#38bdf8', color: '#090d16', padding: '3px 6px', borderRadius: '4px', fontWeight: '800' }}>PRO</span>
           </h2>
           {/* Tombol Close khusus tampilan Mobile/Tablet */}
           <button 
             onClick={() => setIsMobileSidebarOpen(false)}
-            style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '18px', cursor: 'pointer' }}
+            style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '18px', cursor: 'pointer', padding: '4px' }}
             className="lg:hidden"
+            aria-label="Tutup Menu"
           >
             ✕
           </button>
@@ -170,22 +186,25 @@ export default function OperatorLayoutContent({
               backgroundColor: '#0f172a',
               border: '1px solid #334155',
               borderRadius: '10px',
-              boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+              boxShadow: '0 10px 25px rgba(0,0,0,0.6)',
               padding: '8px',
               display: 'flex',
               flexDirection: 'column',
               gap: '4px',
-              zIndex: 100
+              zIndex: 100,
+              animation: 'fadeIn 0.15s ease-out'
             }}>
               <div style={{ padding: '10px 12px', borderBottom: '1px solid #1e293b', marginBottom: '4px' }}>
                 <p style={{ margin: '0 0 2px 0', fontSize: '13px', fontWeight: 'bold', color: '#fff' }}>{initialName}</p>
-                <p style={{ margin: 0, fontSize: '11px', color: '#38bdf8' }}>{initialRole}</p>
+                <p style={{ margin: 0, fontSize: '11px', color: '#38bdf8', fontWeight: '600' }}>{initialRole}</p>
               </div>
 
               <Link 
                 href="/settings" 
                 onClick={() => setIsMenuOpen(false)}
-                style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', color: '#cbd5e1', textDecoration: 'none', fontSize: '13px' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', color: '#cbd5e1', textDecoration: 'none', fontSize: '13px', transition: 'background 0.2s' }}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1e293b'}
+                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
               >
                 <span>⚙️</span> Pengaturan Sistem
               </Link>
@@ -195,7 +214,9 @@ export default function OperatorLayoutContent({
               <form action="/api/logout" method="POST">
                 <button 
                   type="submit" 
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', background: 'none', border: 'none', color: '#f87171', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontWeight: 'bold' }}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', background: 'none', border: 'none', color: '#f87171', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontWeight: 'bold', transition: 'background 0.2s' }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1e293b'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                 >
                   <span>⎋</span> Keluar Sesi
                 </button>
@@ -228,7 +249,7 @@ export default function OperatorLayoutContent({
                 <p style={{ margin: 0, fontSize: '10px', color: '#94a3b8' }}>{initialRole}</p>
               </div>
             </div>
-            <span style={{ fontSize: '12px', color: '#94a3b8' }}>⚙️</span>
+            <span style={{ fontSize: '12px', color: '#94a3b8', transform: isMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>▼</span>
           </button>
 
         </div>
@@ -261,6 +282,7 @@ export default function OperatorLayoutContent({
                 fontWeight: 'bold',
                 flexShrink: 0
               }}
+              aria-label="Buka Menu Navigasi"
             >
               <span>☰ Menu</span>
             </button>
@@ -279,7 +301,7 @@ export default function OperatorLayoutContent({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '10px' }}>
-            <div style={{ width: '8px', height: '8px', backgroundColor: '#4ade80', borderRadius: '50%' }}></div>
+            <div style={{ width: '8px', height: '8px', backgroundColor: '#4ade80', borderRadius: '50%', boxShadow: '0 0 6px rgba(74, 222, 128, 0.6)' }}></div>
             <span style={{ fontSize: '12px', color: '#94a3b8', fontWeight: '500' }}>{initialRole}</span>
           </div>
         </header>

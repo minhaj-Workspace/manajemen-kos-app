@@ -68,19 +68,24 @@ model User {
 }
 
 model Kamar {
-  id           Int         @id @default(autoincrement())
-  nomorKamar   String      @unique
-  tipe         String
-  harga        Float
-  status       StatusKamar @default(TERSEDIA) 
+  id             Int         @id @default(autoincrement())
+  nomorKamar     String      @unique
+  tipe           String
   
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @default(now()) @updatedAt
+  // PENYESUAIAN HARGA (Fleksibilitas sesuai Pedoman)
+  harga          Float       // Harga Dasar (Bulan Pertama)
+  hargaTertib    Float?      // Harga Diskon (Bulan 2+) - Opsional
+  hargaHarian    Float?      // Harga Opsi Harian - Opsional
   
-  penghuni     Penghuni[]  
-  invoices     Invoice[]
-  maintenances Maintenance[]
-  kontrakList  Kontrak[]      
+  status         StatusKamar @default(TERSEDIA) 
+  
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @default(now()) @updatedAt
+  
+  penghuni       Penghuni[]  
+  invoices       Invoice[]
+  maintenances   Maintenance[]
+  kontrakList    Kontrak[]      
 }
 
 model Penghuni {

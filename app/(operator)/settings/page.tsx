@@ -25,7 +25,7 @@ async function updateSettingAction(formData: FormData) {
   revalidatePath('/settings')
 }
 
-// Server Action untuk Unggah Foto Profil Admin/Operator via Base64 (Aman untuk Vercel)
+// Server Action untuk Unggah Foto Profil (Base64 Vercel-Ready)
 async function updateProfileAction(formData: FormData) {
   'use server'
   const cookieStore = await cookies()
@@ -37,11 +37,13 @@ async function updateProfileAction(formData: FormData) {
   const fileFoto = formData.get('fileFotoProfil') as File | null
 
   try {
-    let fotoProfilUrl: string | undefined = undefined
+    const updateData: any = {
+      namaLengkap: namaLengkap || null,
+      nomorHp: nomorHp || null,
+    }
 
     if (fileFoto && fileFoto.size > 0) {
-      // PENGAMANAN: Batas maksimal ukuran file adalah 2 MB
-      const MAX_SIZE = 2 * 1024 * 1024
+      const MAX_SIZE = 2 * 1024 * 1024 // 2 MB
       if (fileFoto.size > MAX_SIZE) {
         console.error('Gagal: Ukuran foto profil terlalu besar (Maksimal 2 MB)')
         return
@@ -50,19 +52,12 @@ async function updateProfileAction(formData: FormData) {
       const bytes = await fileFoto.arrayBuffer()
       const buffer = Buffer.from(bytes)
       const base64Flag = `data:${fileFoto.type};base64,`
-      const base64String = buffer.toString('base64')
-      fotoProfilUrl = base64Flag + base64String
+      updateData.fotoProfil = base64Flag + buffer.toString('base64')
     }
-
-    const existingUser = await prisma.user.findUnique({ where: { id: userId } })
 
     await prisma.user.update({
       where: { id: userId },
-      data: { 
-        namaLengkap: namaLengkap || null, 
-        nomorHp: nomorHp || null, 
-        fotoProfil: fotoProfilUrl !== undefined ? fotoProfilUrl : existingUser?.fotoProfil 
-      }
+      data: updateData
     })
     revalidatePath('/settings')
   } catch (error) {
@@ -134,19 +129,38 @@ async function rejectRoleChangeAction(formData: FormData) {
   revalidatePath('/settings')
 }
 
+// PERBAIKAN FATAL: Mencegah Crash Database akibat Foreign Key Constraint
 async function deleteUserAction(formData: FormData) {
   'use server'
   const currentUserRole = await verifyAdminAccess()
   const userId = parseInt(formData.get('userId') as string, 10)
   if (!userId) return
 
-  const targetUser = await prisma.user.findUnique({ where: { id: userId } })
-  if (!targetUser) return
-  
-  if (currentUserRole === 'operator' && targetUser.role === 'OWNER') return
+  try {
+    const targetUser = await prisma.user.findUnique({ 
+      where: { id: userId },
+      include: { penghuni: true } 
+    })
+    if (!targetUser) return
+    
+    if (currentUserRole === 'operator' && targetUser.role === 'OWNER') return
 
-  await prisma.user.delete({ where: { id: userId } })
-  revalidatePath('/settings')
+    await prisma.$transaction(async (tx) => {
+      // PERBAIKAN TypeScript: Relasi 1-to-1 adalah object tunggal, bukan array, jadi cukup cek eksistensinya
+      if (targetUser.penghuni) {
+        await tx.penghuni.updateMany({
+          where: { userId: userId },
+          data: { userId: null }
+        })
+      }
+      // Setelah aman dari constraint, hapus kredensial portalnya
+      await tx.user.delete({ where: { id: userId } })
+    })
+
+    revalidatePath('/settings')
+  } catch (error) {
+    console.error('Gagal menghapus pengguna:', error)
+  }
 }
 
 async function approveKtpAction(formData: FormData) {
@@ -215,7 +229,7 @@ export default async function SettingPage() {
 
   const settingsList = await prisma.setting.findMany()
   const hotlineSetting = settingsList.find(s => s.key === 'hotline_darurat')?.value || ''
-  const propertyNameSetting = settingsList.find(s => s.key === 'nama_properti')?.value || 'Gau Deceng Property'
+  const propertyNameSetting = settingsList.find(s => s.key === 'nama_properti')?.value || "Gau' Deceng Property"
   const wifiSsidSetting = settingsList.find(s => s.key === 'wifi_ssid')?.value || 'KosApp_HighSpeed_VIP'
   const wifiPasswordSetting = settingsList.find(s => s.key === 'wifi_password')?.value || 'JuaraBersama2026!'
 
@@ -238,7 +252,6 @@ export default async function SettingPage() {
 
   let daftarPengumuman: any[] = []
   try {
-    // @ts-ignore
     daftarPengumuman = await prisma.pengumuman.findMany({ orderBy: { createdAt: 'desc' } })
   } catch (e) { daftarPengumuman = [] }
 
@@ -506,7 +519,7 @@ export default async function SettingPage() {
                         <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
                           u.role === 'OWNER' ? 'bg-purple-900/30 text-purple-400 border border-purple-800/50' :
                           u.role === 'OPERATOR' ? 'bg-sky-900/30 text-sky-400 border border-sky-800/50' :
-                          'bg-slate-800 text-slate-400 border border-slate-700'
+                          'bg-emerald-900/30 text-emerald-400 border border-emerald-800/50'
                         }`}>
                           {u.role}
                         </span>

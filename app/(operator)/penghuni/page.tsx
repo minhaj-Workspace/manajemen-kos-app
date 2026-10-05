@@ -11,12 +11,12 @@ import { SubmitPenghuniBtn, CheckoutForm } from '@/components/PenghuniClientActi
 async function tambahPenghuniAction(formData: FormData) {
   'use server'
   
-  // 1. Proteksi Aksi Server
   const cookieStore = await cookies()
   const userRole = cookieStore.get('user_role')?.value?.trim().toLowerCase()
   if (userRole !== 'operator' && userRole !== 'owner') throw new Error('Akses ditolak')
 
   const nama = formData.get('nama') as string
+  const nik = formData.get('nik') as string // FITUR BARU: Menangkap NIK
   const nomorHp = formData.get('nomorHp') as string
   const email = formData.get('email') as string
   const passwordPlain = formData.get('password') as string
@@ -24,6 +24,7 @@ async function tambahPenghuniAction(formData: FormData) {
   const durasiBulanStr = formData.get('durasiBulan') as string
   const tanggalMasukStr = formData.get('tanggalMasuk') as string
   const isAkunUtamaStr = formData.get('isAkunUtama') as string
+  const statusBayarAwal = formData.get('statusBayarAwal') as string // FITUR BARU: Opsi bayar awal
   const ktpfile = formData.get('ktpfile') as File | null
 
   if (!nama || !nomorHp || !kamarIdStr) return
@@ -37,27 +38,22 @@ async function tambahPenghuniAction(formData: FormData) {
     const kamar = await prisma.kamar.findUnique({ where: { id: kamarId } })
     if (!kamar) return
 
-    // 2. Proses Konversi Berkas KTP ke Base64 (Aman untuk Vercel Cloud Server)
-    let ktpUrlToSave = null
+    // 2. Proses Konversi Berkas KTP ke Base64 (Aman untuk Cloud Server)
+    let ktpBase64ToSave = null
     if (ktpfile && ktpfile.size > 0) {
-      // PENGAMANAN: Batas maksimal ukuran file adalah 2 MB
       const MAX_SIZE = 2 * 1024 * 1024
       if (ktpfile.size > MAX_SIZE) {
-        console.error('Gagal: Ukuran file KTP terlalu besar (Maksimal 2 MB)')
-        return
+        throw new Error('Gagal: Ukuran file KTP terlalu besar (Maksimal 2 MB)')
       }
-
       const bytes = await ktpfile.arrayBuffer()
       const buffer = Buffer.from(bytes)
       const base64Flag = `data:${ktpfile.type};base64,`
-      const base64String = buffer.toString('base64')
-      ktpUrlToSave = base64Flag + base64String
+      ktpBase64ToSave = base64Flag + buffer.toString('base64')
     }
 
     await prisma.$transaction(async (tx) => {
       let userIdToLink = null
 
-      // Jika dia bertindak sebagai Akun Utama, buatkan akun login portal & tagihan perdana
       if (isAkunUtama && email && passwordPlain) {
         const existingUser = await tx.user.findUnique({ where: { email } })
         if (!existingUser) {
@@ -69,26 +65,25 @@ async function tambahPenghuniAction(formData: FormData) {
         }
       }
 
-      // Buat data penghuni beserta data Base64 KTP
+      // PERBAIKAN: Menggunakan field `fotoKtp` dan `nik` sesuai schema.prisma
       const newPenghuni = await tx.penghuni.create({
         data: {
           nama,
+          nik: nik || null,
           nomorHp,
           tanggalMasuk: tanggalMasuk,
           userId: userIdToLink,
           kamarId: kamarId,
           isAkunUtama: isAkunUtama,
-          ktpUrl: ktpUrlToSave 
-        } as any
+          fotoKtp: ktpBase64ToSave 
+        }
       })
 
-      // Update status kamar menjadi TERISI
       await tx.kamar.update({
         where: { id: kamarId },
         data: { status: 'TERISI' }
       })
 
-      // Jika dia Akun Utama, buatkan kontrak dan tagihan sewa
       if (isAkunUtama) {
         const kontrakBaru = await tx.kontrak.create({
           data: {
@@ -100,14 +95,38 @@ async function tambahPenghuniAction(formData: FormData) {
           }
         })
 
+        // PERBAIKAN FATAL: Logika Kalkulasi Harga Tertib untuk durasi sewa > 1 bulan
+        const hargaBulanPertama = kamar.harga
+        const hargaBulanBerikutnya = kamar.hargaTertib || kamar.harga
+        const totalTagihan = durasiBulan === 1 
+          ? hargaBulanPertama 
+          : hargaBulanPertama + (hargaBulanBerikutnya * (durasiBulan - 1))
+
+        // PERBAIKAN: Menentukan status pembayaran jika bayar di muka (Cash/Transfer)
+        let statusInvoice = 'BELUM_LUNAS'
+        let metode = null
+        let tglBayar = null
+
+        if (statusBayarAwal === 'LUNAS_TUNAI') {
+          statusInvoice = 'LUNAS'
+          metode = 'Tunai'
+          tglBayar = new Date()
+        } else if (statusBayarAwal === 'LUNAS_TRANSFER') {
+          statusInvoice = 'LUNAS'
+          metode = 'Transfer'
+          tglBayar = new Date()
+        }
+
         await tx.invoice.create({
           data: {
             kamarId: kamarId,
             kontrakId: kontrakBaru.id,
             penghuniId: newPenghuni.id,
-            jumlah: kamar.harga * durasiBulan, 
+            jumlah: totalTagihan, 
             jatuhTempo: tanggalMasuk,
-            status: 'BELUM_LUNAS'
+            status: statusInvoice as 'BELUM_LUNAS' | 'LUNAS',
+            metodePembayaran: metode,
+            tanggalBayar: tglBayar
           }
         })
       }
@@ -115,7 +134,7 @@ async function tambahPenghuniAction(formData: FormData) {
 
     revalidatePath('/penghuni')
     revalidatePath('/dashboard-operator')
-    revalidatePath('/katalog-kamar')
+    revalidatePath('/laporan-keuangan') // Tambahan agar langsung masuk ke lapkeu jika lunas
   } catch (error) {
     console.error("Gagal mendaftarkan penghuni:", error)
   }
@@ -135,19 +154,16 @@ async function checkOutPenghuniAction(formData: FormData) {
 
   try {
     await prisma.$transaction(async (tx) => {
-      // 1. Matikan kontrak jika dia punya
       await tx.kontrak.updateMany({
         where: { penghuniId: penghuniId, status: 'AKTIF' },
         data: { status: 'SELESAI' }
       })
 
-      // 2. Putus relasi kamar & hapus status akun utama
       await tx.penghuni.update({
         where: { id: penghuniId },
         data: { kamarId: null, isAkunUtama: false }
       })
 
-      // 3. Logika Kamar Pintar: Cek sisa penghuni di kamar tersebut
       if (kamarId) {
         const sisaPenghuni = await tx.penghuni.count({ where: { kamarId } })
         if (sisaPenghuni === 0) {
@@ -161,7 +177,6 @@ async function checkOutPenghuniAction(formData: FormData) {
 
     revalidatePath('/penghuni')
     revalidatePath('/dashboard-operator')
-    revalidatePath('/katalog-kamar')
   } catch (error) {
     console.error("Gagal proses checkout:", error)
   }
@@ -222,25 +237,29 @@ export default async function KelolaPenghuniPage() {
               <input type="text" name="nama" required placeholder="Sesuai KTP..." className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Nomor HP / WhatsApp Aktif</label>
-              <input type="text" name="nomorHp" required placeholder="Contoh: 08123456789" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">NIK (Opsional)</label>
+                <input type="text" name="nik" placeholder="16 Digit NIK" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">Nomor WA Aktif</label>
+                <input type="text" name="nomorHp" required placeholder="Contoh: 081234..." className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+              </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-400 mb-1.5">Status Peran di Kamar</label>
               <select name="isAkunUtama" defaultValue="true" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
-                <option value="true">👑 Penghuni Utama (Pemegang Akun & Penanggung Jawab Tagihan)</option>
-                <option value="false">👥 Penghuni Pendamping / Anggota Kamar (Suami/Istri/Rekan)</option>
+                <option value="true">👑 Penghuni Utama (Penanggung Jawab Tagihan)</option>
+                <option value="false">👥 Penghuni Pendamping (Suami/Istri/Rekan)</option>
               </select>
             </div>
 
-            {/* UPLOAD BERKAS KTP */}
             <div>
               <label className="block text-xs font-bold text-sky-400 mb-1.5">Scan / Foto KTP (JPG/PNG)</label>
-              <span className="text-[10px] text-slate-400 block mb-1">* Maksimal ukuran file 2 MB.</span>
+              <span className="text-[10px] text-slate-400 block mb-1">* Maksimal ukuran file 2 MB. Tersimpan aman (Base64) di Database.</span>
               <input type="file" name="ktpfile" accept="image/*" className="w-full bg-slate-950 border border-slate-700 text-slate-300 p-2.5 rounded-lg text-xs file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-sky-950 file:text-sky-400 hover:file:bg-sky-900 cursor-pointer" />
-              <span className="text-[10px] text-slate-500 mt-1 block">Arsip identitas resmi untuk keamanan data properti.</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -261,26 +280,37 @@ export default async function KelolaPenghuniPage() {
 
             <div className="border-t border-slate-800 pt-4 mt-1 flex flex-col gap-4">
               <div>
-                <label className="block text-xs font-bold text-yellow-500 mb-1.5">Email Login Tenant (Opsional untuk Pendamping)</label>
-                <input type="email" name="email" placeholder="email@tenant.com (Wajib jika Akun Utama)" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 outline-none transition-all" />
+                <label className="block text-xs font-bold text-yellow-500 mb-1.5">Email Login Tenant</label>
+                <input type="email" name="email" placeholder="email@tenant.com (Opsional untuk Pendamping)" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 outline-none transition-all" />
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-yellow-500 mb-1.5">Password Awal (Opsional untuk Pendamping)</label>
+                <label className="block text-xs font-bold text-yellow-500 mb-1.5">Password Awal</label>
                 <input type="text" name="password" placeholder="Kata sandi portal..." className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 outline-none transition-all" />
               </div>
             </div>
 
-            <div className="mt-1">
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Alokasi Kamar</label>
-              <select name="kamarId" required className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
-                <option value="">-- Pilih Kamar (Tersedia / Terisi untuk Pendamping) --</option>
-                {semuaKamar.map(k => (
-                  <option key={k.id} value={k.id}>
-                    Kamar {k.nomorKamar} ({k.tipe}) - Status: {k.status}
-                  </option>
-                ))}
-              </select>
+            <div className="border-t border-slate-800 pt-4 mt-1 flex flex-col gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">Alokasi Kamar</label>
+                <select name="kamarId" required className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                  <option value="">-- Pilih Kamar --</option>
+                  {semuaKamar.map(k => (
+                    <option key={k.id} value={k.id}>
+                      Kamar {k.nomorKamar} ({k.tipe}) - Status: {k.status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              
+              {/* FITUR BARU: Penentuan Pembayaran Langsung */}
+              <div>
+                <label className="block text-xs font-bold text-emerald-400 mb-1.5">Status Tagihan Awal</label>
+                <select name="statusBayarAwal" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none appearance-none">
+                  <option value="BELUM_LUNAS">Tangguhkan (Belum Lunas)</option>
+                  <option value="LUNAS_TUNAI">Bayar Langsung - Lunas Tunai (Cash)</option>
+                  <option value="LUNAS_TRANSFER">Bayar Langsung - Lunas Transfer</option>
+                </select>
+              </div>
             </div>
 
             <SubmitPenghuniBtn />
@@ -322,10 +352,11 @@ export default async function KelolaPenghuniPage() {
                       )}
                     </div>
                     <div className="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
+                      <span className="flex items-center gap-1" title="NIK">💳 {p.nik || 'NIK Kosong'}</span>
                       <span className="flex items-center gap-1">📱 {p.nomorHp}</span>
                       <span className="flex items-center gap-1">✉️ {tenantEmail}</span>
-                      {p.ktpUrl ? (
-                        <a href={p.ktpUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:underline font-bold">
+                      {p.fotoKtp ? (
+                        <a href={p.fotoKtp} target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:underline font-bold">
                           📄 Lihat KTP
                         </a>
                       ) : (

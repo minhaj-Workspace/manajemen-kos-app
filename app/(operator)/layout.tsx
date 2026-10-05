@@ -38,7 +38,11 @@ export default async function OperatorLayout({
 
   return (
     <OperatorLayoutContent initialName={namaUser} initialRole={roleUser}>
-      {/* Auto-refresh bekerja di latar belakang untuk memperbarui data secara berkala */}
+      {/* 
+        PUSAT AUTO-REFRESH TERPUSAT: 
+        Cukup dipasang di sini agar seluruh halaman anak (Dashboard, Verifikasi, Tagihan) 
+        mendapatkan interval pembaruan tanpa perlu dideklarasikan ulang.
+      */}
       <AutoRefresh intervalMs={10000} />
       
       {children}

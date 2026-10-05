@@ -18,8 +18,17 @@ async function tambahKamarAction(formData: FormData) {
 
   const nomorKamar = formData.get('nomorKamar') as string
   const tipe = formData.get('tipe') as string
-  const harga = parseFloat(formData.get('harga') as string) || 0
-  const status = formData.get('status') as string
+  const status = formData.get('status') as string 
+
+  // PERBAIKAN: Mengizinkan input dengan titik (600.000) dan membersihkannya menjadi angka murni (600000)
+  const hargaRaw = formData.get('harga') as string
+  const harga = parseInt(hargaRaw.replace(/[^0-9]/g, ''), 10) || 0
+
+  const hargaTertibRaw = formData.get('hargaTertib') as string
+  const hargaTertib = parseInt(hargaTertibRaw.replace(/[^0-9]/g, ''), 10) || 0
+
+  const hargaHarianRaw = formData.get('hargaHarian') as string
+  const hargaHarian = parseInt(hargaHarianRaw.replace(/[^0-9]/g, ''), 10) || 0
 
   if (!nomorKamar) return
 
@@ -29,7 +38,8 @@ async function tambahKamarAction(formData: FormData) {
         nomorKamar,
         tipe: tipe || 'Standar',
         harga,
-        // PERBAIKAN: Memaksa format teks menjadi kapital sesuai Enum di database
+        hargaTertib, // Fitur Baru: Fleksibilitas diskon
+        hargaHarian, // Fitur Baru: Opsi sewa harian
         status: (status ? status.toUpperCase() : 'TERSEDIA') as 'TERSEDIA' | 'BOOKING' | 'TERISI'
       }
     })
@@ -50,13 +60,11 @@ async function hapusKamarAction(formData: FormData) {
   if (isNaN(id)) return
 
   try {
-    // 2. Proteksi Crash: Cek apakah kamar masih ada penghuninya
     const kamarCek = await prisma.kamar.findUnique({ 
       where: { id }, 
       include: { penghuni: true } 
     })
 
-    // Jika kamar terhubung dengan data penghuni aktif, batalkan penghapusan
     if (kamarCek?.penghuni && kamarCek.penghuni.length > 0) {
       console.warn(`Kamar ${kamarCek.nomorKamar} tidak bisa dihapus karena masih terisi.`)
       return 
@@ -80,7 +88,6 @@ export default async function DaftarKamarPage() {
     redirect('/')
   }
 
-  // Ambil data kamar beserta data penghuninya
   const daftarKamar = await prisma.kamar.findMany({
     include: { penghuni: true },
     orderBy: { nomorKamar: 'asc' }
@@ -98,13 +105,13 @@ export default async function DaftarKamarPage() {
           <span className="text-yellow-500">🚪</span> Daftar & Pengaturan Kamar
         </h1>
         <p className="text-sm text-slate-400">
-          Kelola status unit kamar, fasilitas, dan harga sewa secara real-time.
+          Kelola status unit kamar, fasilitas, dan harga sewa fleksibel secara real-time.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         
-        {/* Kolom Kiri: Daftar Kamar (Format Card List untuk HP) */}
+        {/* Kolom Kiri: Daftar Kamar */}
         <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 md:p-6 shadow-xl">
           <h2 className="text-lg font-bold text-white mb-4 pb-3 border-b border-slate-800">
             📋 Daftar Unit Kamar
@@ -114,13 +121,18 @@ export default async function DaftarKamarPage() {
             {daftarKamar.map((kamar) => {
               const isTerisi = kamar.status.toLowerCase() === 'terisi' || kamar.penghuni.length > 0;
               
+              const hargaNormal = kamar.harga || 0;
+              // Mengambil harga tertib dari database, jika kosong baru dikalkulasi default
+              const hargaTertib = kamar.hargaTertib || (hargaNormal > 50000 ? hargaNormal - 50000 : hargaNormal);
+              const hargaHarian = kamar.hargaHarian || 0;
+              
               return (
                 <div 
                   key={kamar.id} 
                   className="flex flex-col md:flex-row justify-between p-4 bg-slate-950/50 border border-slate-800 rounded-lg gap-4 md:items-center hover:border-slate-700 transition-colors"
                 >
                   {/* Info Kamar */}
-                  <div>
+                  <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="font-bold text-lg text-white">Kamar {kamar.nomorKamar}</h3>
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
@@ -129,21 +141,36 @@ export default async function DaftarKamarPage() {
                         {kamar.status}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-400">
-                      {kamar.tipe} • <span className="text-yellow-500/90 font-medium">Rp {kamar.harga?.toLocaleString('id-ID')}</span>/bln
+                    
+                    <p className="text-sm text-slate-400 mb-2">
+                      {kamar.tipe} 
                     </p>
+
+                    {/* Tampilan Grid Fleksibel: Dasar, Tertib, Harian */}
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                      <div className="bg-slate-950 border border-slate-800 p-2 rounded">
+                        <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-0.5">Bulan 1 (Dasar)</p>
+                        <p className="text-sm text-white font-medium">Rp {hargaNormal.toLocaleString('id-ID')}</p>
+                      </div>
+                      <div className="bg-slate-950 border border-slate-800 p-2 rounded">
+                        <p className="text-[10px] text-emerald-500/80 uppercase tracking-wider mb-0.5">Bulan 2+ (Tertib)</p>
+                        <p className="text-sm text-emerald-400 font-medium">Rp {hargaTertib.toLocaleString('id-ID')}</p>
+                      </div>
+                      <div className="bg-slate-950 border border-slate-800 p-2 rounded col-span-2 md:col-span-1">
+                        <p className="text-[10px] text-yellow-500/80 uppercase tracking-wider mb-0.5">Opsi Harian</p>
+                        <p className="text-sm text-yellow-500 font-medium">{hargaHarian > 0 ? `Rp ${hargaHarian.toLocaleString('id-ID')}` : 'Tidak Aktif'}</p>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Tombol Aksi */}
-                  <div className="flex items-center gap-2 w-full md:w-auto mt-2 md:mt-0 pt-3 md:pt-0 border-t border-slate-800 md:border-none">
+                  <div className="flex flex-row md:flex-col items-center justify-end gap-2 w-full md:w-auto mt-2 md:mt-0 pt-3 md:pt-0 border-t border-slate-800 md:border-none">
                     <Link 
                       href={`/edit-kamar/${kamar.id}`}
-                      className="flex-1 md:flex-none text-center bg-blue-600/80 hover:bg-blue-500 text-white px-4 py-2 rounded text-xs font-bold transition-all shadow-lg shadow-blue-900/20"
+                      className="w-full text-center bg-blue-600/80 hover:bg-blue-500 text-white px-4 py-2 rounded text-xs font-bold transition-all shadow-lg shadow-blue-900/20"
                     >
-                      Edit Detail
+                      Edit
                     </Link>
-                    
-                    {/* Menggunakan komponen form hapus klien */}
                     <DeleteKamarForm id={kamar.id} hapusAction={hapusKamarAction} />
                   </div>
                 </div>
@@ -186,13 +213,33 @@ export default async function DaftarKamarPage() {
               />
             </div>
             
-            <div>
-              <label className="block text-xs font-bold text-slate-400 mb-2">Harga Sewa (Per Bulan)</label>
+            <div className="border-t border-slate-800 pt-3">
+              <label className="block text-xs font-bold text-slate-400 mb-2">Harga Dasar (Bulan 1)</label>
               <input 
-                type="number" 
+                type="text" 
                 name="harga" 
                 required 
-                placeholder="Contoh: 750000" 
+                placeholder="Contoh: 600.000" 
+                className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-400 mb-2">Tarif Penghuni Tertib (Bulan 2+)</label>
+              <input 
+                type="text" 
+                name="hargaTertib" 
+                placeholder="Contoh: 550.000" 
+                className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-400 mb-2">Tarif Sewa Harian (Opsional)</label>
+              <input 
+                type="text" 
+                name="hargaHarian" 
+                placeholder="Contoh: 50.000 (Kosongkan jika tidak aktif)" 
                 className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
               />
             </div>

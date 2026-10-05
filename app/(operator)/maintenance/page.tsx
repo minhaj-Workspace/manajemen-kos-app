@@ -115,10 +115,14 @@ async function simpanEstimasiBiayaAction(formData: FormData) {
   if (userRole !== 'operator' && userRole !== 'owner') throw new Error('Akses ditolak')
 
   const maintenanceId = parseInt(formData.get('maintenanceId') as string, 10)
-  const nominal = parseFloat(formData.get('estimasiBiaya') as string)
+  
+  // PERBAIKAN: Mengambil input teks (dengan titik) dan membersihkannya menjadi angka murni
+  const nominalRaw = formData.get('estimasiBiaya') as string
+  const nominal = parseInt(nominalRaw.replace(/[^0-9]/g, ''), 10) || 0
+  
   const tanggungJawab = formData.get('tanggungJawab') as string || 'Pengelola'
 
-  if (!maintenanceId || isNaN(nominal)) return
+  if (!maintenanceId || nominal <= 0) return
 
   await prisma.maintenance.update({
     where: { id: maintenanceId },
@@ -398,7 +402,8 @@ export default async function MaintenancePage({ searchParams }: PageProps) {
                 <input type="hidden" name="maintenanceId" value={selectedTicket.id} />
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1.5">Nominal Biaya (Rp)</label>
-                  <input type="number" name="estimasiBiaya" required defaultValue={selectedTicket.estimasiBiaya || ''} className="w-full bg-slate-950 border border-slate-700 text-white p-2.5 rounded-lg text-sm outline-none focus:ring-1 focus:ring-sky-500" />
+                  {/* PERBAIKAN: type diubah ke text agar operator bisa mengetik menggunakan titik (.) */}
+                  <input type="text" name="estimasiBiaya" required placeholder="Contoh: 150.000" defaultValue={selectedTicket.estimasiBiaya ? selectedTicket.estimasiBiaya.toLocaleString('id-ID') : ''} className="w-full bg-slate-950 border border-slate-700 text-white p-2.5 rounded-lg text-sm outline-none focus:ring-1 focus:ring-sky-500" />
                 </div>
                 <div>
                   <label className="block text-[11px] text-sky-400 font-bold mb-1.5">Pembebanan Biaya:</label>

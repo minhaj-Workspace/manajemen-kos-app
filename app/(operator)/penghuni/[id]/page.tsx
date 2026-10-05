@@ -29,7 +29,7 @@ export default async function DetailPenghuniPage({ params }: { params: Promise<{
     )
   }
 
-  // 3. Pengambilan Data Mutakhir: Relasi Langsung ke Penghuni (Mencegah data tercampur)
+  // 3. Pengambilan Data Mutakhir
   const penghuni = await prisma.penghuni.findUnique({
     where: { id: penghuniId },
     include: {
@@ -38,7 +38,7 @@ export default async function DetailPenghuniPage({ params }: { params: Promise<{
       kontrak: {
         orderBy: { createdAt: 'desc' }
       },
-      invoices: { // Mengambil invoice langsung dari relasi penghuni (Fitur Baru)
+      invoices: { 
         orderBy: { createdAt: 'desc' }
       }
     }
@@ -117,6 +117,25 @@ export default async function DetailPenghuniPage({ params }: { params: Promise<{
             </span>
           </div>
         </div>
+
+        {/* FITUR BARU: Rendering Dokumen KTP (Base64 Image) */}
+        <div className="mt-8 pt-6 border-t border-slate-800">
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 block">Dokumen Identitas (KTP)</span>
+          {penghuni.fotoKtp ? (
+            <div className="bg-slate-950 p-2 rounded-lg border border-slate-800 inline-block">
+              {/* Karena fotoKtp sudah berupa format "data:image/jpeg;base64,...", bisa langsung dipanggil di tag img */}
+              <img 
+                src={penghuni.fotoKtp} 
+                alt={`KTP ${penghuni.nama}`} 
+                className="max-w-full md:max-w-md h-auto max-h-64 object-contain rounded shadow-lg"
+              />
+            </div>
+          ) : (
+            <div className="text-sm text-slate-500 italic bg-slate-950/50 p-4 rounded-lg border border-slate-800 border-dashed max-w-md text-center">
+              Belum ada arsip KTP yang diunggah.
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -168,16 +187,18 @@ export default async function DetailPenghuniPage({ params }: { params: Promise<{
                 Belum ada tagihan terbit untuk penghuni ini.
               </div>
             ) : (
-              <table className="w-full text-left text-sm text-slate-300 min-w-[400px]">
+              <table className="w-full text-left text-sm text-slate-300 min-w-[500px]">
                 <thead className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-800 bg-slate-950/50">
                   <tr>
                     <th className="p-3 font-semibold">Invoice</th>
                     <th className="p-3 font-semibold">Nominal</th>
+                    {/* FITUR BARU: Menampilkan Metode Pembayaran */}
+                    <th className="p-3 font-semibold">Metode</th>
                     <th className="p-3 font-semibold text-center">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
-                  {penghuni.invoices.map((inv) => (
+                  {penghuni.invoices.map((inv: any) => (
                     <tr key={inv.id} className="hover:bg-slate-800/30 transition-colors">
                       <td className="p-3">
                         <div className="font-bold text-white">#{inv.id}</div>
@@ -187,6 +208,16 @@ export default async function DetailPenghuniPage({ params }: { params: Promise<{
                       </td>
                       <td className="p-3 font-bold text-sky-400">
                         Rp {inv.jumlah.toLocaleString('id-ID')}
+                      </td>
+                      <td className="p-3">
+                        <div className="text-xs font-semibold text-slate-300">
+                          {inv.metodePembayaran || '-'}
+                        </div>
+                        {inv.tanggalBayar && (
+                          <div className="text-[10px] text-slate-500">
+                            {new Date(inv.tanggalBayar).toLocaleDateString('id-ID')}
+                          </div>
+                        )}
                       </td>
                       <td className="p-3 text-center">
                         <span className={`px-2 py-1 rounded text-[10px] font-bold border uppercase tracking-wider ${

@@ -21,50 +21,72 @@ export default async function DashboardOperatorPage() {
   const hariIniWITA = new Date(hariIni.getTime() + utcOffset + witaOffset)
   hariIniWITA.setHours(0, 0, 0, 0)
 
-  // 3. PENGAMBILAN DATA METRIK
-  const totalKamar = await prisma.kamar.count()
-  const kamarTerisi = await prisma.kamar.count({ where: { status: 'TERISI' } })
+  // 3. PENGAMBILAN DATA METRIK TEROPTIMASI (Menggunakan Prisma Aggregate & Count)
+  const [
+    totalKamar,
+    kamarTerisi,
+    invoiceLunasCount,
+    agregatKasMasuk,
+    invoiceMenunggu,
+    invoiceOverdue,
+    daftarKamar,
+    kontrakAktif,
+    tiketMaintenance
+  ] = await Promise.all([
+    // A. Statistik Kamar
+    prisma.kamar.count(),
+    prisma.kamar.count({ where: { status: 'TERISI' } }),
+
+    // B. Hitung Invoice Lunas
+    prisma.invoice.count({ where: { status: 'LUNAS' } }),
+
+    // C. Total Kas Masuk (Agregasi langsung di database untuk performa maksimal)
+    prisma.invoice.aggregate({
+      where: { status: 'LUNAS' },
+      _sum: { jumlah: true }
+    }),
+
+    // D. Menunggu Verifikasi
+    prisma.invoice.count({ where: { status: 'MENUNGGU_VERIFIKASI' } }),
+
+    // E. Overdue (Belum lunas dan jatuh tempo < hari ini)
+    prisma.invoice.count({
+      where: {
+        status: 'BELUM_LUNAS',
+        jatuhTempo: { lt: hariIniWITA }
+      }
+    }),
+
+    // F. Data Kamar Lengkap dengan Penghuni (Utama & Pendamping)
+    prisma.kamar.findMany({
+      include: { 
+        penghuni: { 
+          include: { user: true },
+          orderBy: { isAkunUtama: 'desc' }
+        } 
+      },
+      orderBy: { nomorKamar: 'asc' }
+    }),
+
+    // G. Kontrak Sewa Aktif Terdekat
+    prisma.kontrak.findMany({
+      where: { status: 'AKTIF' },
+      include: { kamar: true, penghuni: true },
+      take: 5,
+      orderBy: { tanggalMulai: 'asc' }
+    }),
+
+    // H. Tiket Maintenance Pending / Diproses
+    prisma.maintenance.findMany({
+      where: { status: { in: ['PENDING', 'DIPROSES'] } },
+      include: { kamar: true },
+      take: 5,
+      orderBy: { createdAt: 'desc' }
+    })
+  ])
+
   const tingkatOkupansi = totalKamar > 0 ? Math.round((kamarTerisi / totalKamar) * 100) : 0
-
-  const listSemuaInvoice = await prisma.invoice.findMany()
-  
-  const invoiceLunas = listSemuaInvoice.filter(inv => inv.status === 'LUNAS').length
-  const totalKasMasuk = listSemuaInvoice
-    .filter(inv => inv.status === 'LUNAS')
-    .reduce((acc, inv) => acc + inv.jumlah, 0)
-    
-  const invoiceMenunggu = listSemuaInvoice.filter(inv => inv.status === 'MENUNGGU_VERIFIKASI').length
-  
-  const invoiceOverdue = listSemuaInvoice.filter(inv => 
-    inv.status === 'BELUM_LUNAS' && new Date(inv.jatuhTempo) < hariIniWITA
-  ).length
-
-  // 4. DATA KAMAR LENGKAP BERSAMA SELURUH PENGHUNI (AKUN UTAMA & PENDAMPING)
-  const daftarKamar = await prisma.kamar.findMany({
-    include: { 
-      penghuni: { 
-        include: { user: true },
-        orderBy: { isAkunUtama: 'desc' }
-      } 
-    },
-    orderBy: { nomorKamar: 'asc' }
-  })
-
-  // 5. MODUL RISET 1: KONTRAK AKTIF TERDEKAT
-  const kontrakAktif = await prisma.kontrak.findMany({
-    where: { status: 'AKTIF' },
-    include: { kamar: true, penghuni: true },
-    take: 5,
-    orderBy: { tanggalMulai: 'asc' }
-  })
-
-  // 6. MODUL RISET 2: TIKET MAINTENANCE PENDING/DIPROSES (Menggunakan Enum 'DIPROSES')
-  const tiketMaintenance = await prisma.maintenance.findMany({
-    where: { status: { in: ['PENDING', 'DIPROSES'] } },
-    include: { kamar: true },
-    take: 5,
-    orderBy: { createdAt: 'desc' }
-  })
+  const totalKasMasuk = agregatKasMasuk._sum.jumlah || 0
 
   return (
     <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-slate-950 font-sans text-slate-100 flex flex-col gap-6">
@@ -91,7 +113,7 @@ export default async function DashboardOperatorPage() {
           <div className="absolute top-0 left-0 w-1 h-full bg-sky-500"></div>
           <p className="text-[10px] text-sky-400 font-bold uppercase tracking-widest m-0 mb-2">Total Kas Masuk (Lunas)</p>
           <h3 className="text-2xl font-bold text-white m-0 mb-1">Rp {totalKasMasuk.toLocaleString('id-ID')}</h3>
-          <p className="text-[11px] text-emerald-400 font-bold m-0 mt-2">↑ {invoiceLunas} invoice terverifikasi</p>
+          <p className="text-[11px] text-emerald-400 font-bold m-0 mt-2">↑ {invoiceLunasCount} invoice terverifikasi</p>
         </div>
 
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden shadow-xl">
@@ -125,7 +147,7 @@ export default async function DashboardOperatorPage() {
 
       </div>
 
-      {/* DAFTAR UNIT KAMAR INTERAKTIF (KLIK KARTU UNTUK BUKA POPUP MODAL) */}
+      {/* DAFTAR UNIT KAMAR INTERAKTIF */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-2xl mt-2">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-slate-800 pb-4 mb-5 gap-3">
           <div>
@@ -139,7 +161,6 @@ export default async function DashboardOperatorPage() {
           </span>
         </div>
 
-        {/* MODAL GRID CLIENT COMPONENT */}
         <KamarModalGrid daftarKamar={daftarKamar} />
       </div>
 
