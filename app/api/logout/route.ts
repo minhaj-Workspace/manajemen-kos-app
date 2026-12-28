@@ -1,24 +1,21 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
+import { NAMA_COOKIE_SESI } from '@/lib/sesi'
 
 // Fungsi pembantu untuk membersihkan cookie sesi
-async function destroySession() {
+async function keluar(request: Request) {
   const cookieStore = await cookies()
-  cookieStore.set('user_id', '', { path: '/', maxAge: 0 })
-  cookieStore.set('user_role', '', { path: '/', maxAge: 0 })
+  cookieStore.delete(NAMA_COOKIE_SESI)
+  cookieStore.delete('user_id') // sisa cookie versi lama
+  cookieStore.delete('user_role')
+
+  return NextResponse.redirect(new URL('/login', request.url), { status: 303 })
 }
 
 export async function POST(request: Request) {
-  await destroySession()
-  
-  // Menggunakan URL asal request untuk keamanan redirect di production
-  const loginUrl = new URL('/', request.url)
-  return NextResponse.redirect(loginUrl, { status: 302 })
+  return keluar(request)
 }
 
 export async function GET(request: Request) {
-  await destroySession()
-
-  const loginUrl = new URL('/', request.url)
-  return NextResponse.redirect(loginUrl, { status: 302 })
+  return keluar(request)
 }
