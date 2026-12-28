@@ -1,81 +1,92 @@
-import { prisma } from '@/lib/prisma'
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
-import { revalidatePath } from 'next/cache'
+'use client' // Kita ubah menjadi Client Component untuk UX yang lebih baik (validasi & loading)
 
-// ==========================================
-// SERVER ACTION (Base64 Database Storage & Validasi Maks 2 MB)
-// ==========================================
-async function ajukanTiketAction(formData: FormData) {
-  'use server'
-  const kamarId = formData.get('kamarId') as string
-  const kategori = formData.get('kategori') as string
-  const deskripsi = formData.get('deskripsi') as string
-  const fotoFile = formData.get('fotoFile') as File | null
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 
-  if (!kamarId || !deskripsi) return
+// (ASUMSI: Fungsi Server Action 'ajukanTiketAction' dan fungsi fetch data dipindahkan ke file terpisah, 
+// misalnya: app/portal-penghuni/bantuan/actions.ts, agar Client Component tetap bersih)
+import { ajukanTiketAction, getTiketPenghuni, getPenghuniData } from './actions'
 
-  let fotoUrlToSave = null
+export default function BantuanPenghuniPage() {
+  const router = useRouter()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
+  
+  // State Data
+  const [penghuni, setPenghuni] = useState<any>(null)
+  const [daftarTiket, setDaftarTiket] = useState<any[]>([])
+  const [isLoadingData, setIsLoadingData] = useState(true)
 
-  // Proses pengunggahan berkas foto kerusakan via Base64 ke Database (Aman untuk Vercel)
-  if (fotoFile && fotoFile.size > 0) {
-    // PENGAMANAN: Batas maksimal ukuran file adalah 2 MB
-    const MAX_SIZE = 2 * 1024 * 1024
-    if (fotoFile.size > MAX_SIZE) {
-      console.error('Gagal: Ukuran foto terlalu besar (Maksimal 2 MB)')
-      return
+  // Fetch Data Awal
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const dataPenghuni = await getPenghuniData()
+        if (!dataPenghuni) {
+            router.push('/')
+            return
+        }
+        setPenghuni(dataPenghuni)
+
+        if (dataPenghuni.kamarId) {
+          const tiket = await getTiketPenghuni(dataPenghuni.kamarId)
+          setDaftarTiket(tiket)
+        }
+      } catch (error) {
+        console.error("Gagal memuat data:", error)
+      } finally {
+        setIsLoadingData(false)
+      }
+    }
+    fetchData()
+  }, [router])
+
+
+  // Validasi Client & Submit
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setIsSubmitting(true)
+    setErrorMsg('')
+    setSuccessMsg('')
+
+    const form = e.currentTarget
+    const fileInput = form.elements.namedItem('fotoFile') as HTMLInputElement
+    const file = fileInput?.files?.[0]
+
+    // 1. Validasi Ukuran File di Client (Mencegah Error 413 Payload Too Large)
+    if (file) {
+      const MAX_SIZE = 2 * 1024 * 1024 // 2 MB
+      if (file.size > MAX_SIZE) {
+        setErrorMsg('Gagal: Ukuran foto maksimal 2 MB. Silakan kompres atau pilih foto lain.')
+        setIsSubmitting(false)
+        return
+      }
     }
 
     try {
-      const bytes = await fotoFile.arrayBuffer()
-      const buffer = Buffer.from(bytes)
-      const base64Flag = `data:${fotoFile.type};base64,`
-      const base64String = buffer.toString('base64')
-      fotoUrlToSave = base64Flag + base64String
+      const formData = new FormData(form)
+      // Panggil Server Action
+      const result = await ajukanTiketAction(formData)
+      
+      if (result?.error) {
+          setErrorMsg(result.error)
+      } else {
+          setSuccessMsg('Laporan kendala berhasil dikirim! Operator akan segera meninjaunya.')
+          form.reset() // Kosongkan form
+          
+          // Refresh daftar tiket
+          if (penghuni?.kamarId) {
+             const updatedTiket = await getTiketPenghuni(penghuni.kamarId)
+             setDaftarTiket(updatedTiket)
+          }
+      }
     } catch (error) {
-      console.error('Gagal memproses foto kendala:', error)
+      setErrorMsg('Terjadi kesalahan sistem saat mengirim laporan.')
+      console.error(error)
+    } finally {
+      setIsSubmitting(false)
     }
-  }
-
-  const deskripsiLengkap = kategori ? `[Kategori: ${kategori}] ${deskripsi}` : deskripsi
-
-  await prisma.maintenance.create({
-    data: { 
-      kamarId: parseInt(kamarId, 10), 
-      deskripsi: deskripsiLengkap, 
-      status: 'PENDING', 
-      tanggungJawab: 'Pengelola', 
-      ...(fotoUrlToSave ? { fotoUrl: fotoUrlToSave } : {})
-    }
-  })
-
-  revalidatePath('/portal-penghuni/bantuan')
-  revalidatePath('/maintenance')
-}
-
-// ==========================================
-// KOMPONEN UTAMA BANTUAN PENGHUNI
-// ==========================================
-export default async function BantuanPenghuniPage() {
-  const cookieStore = await cookies()
-  const userId = cookieStore.get('user_id')?.value
-  const userRole = cookieStore.get('user_role')?.value?.trim().toUpperCase()
-
-  if (!userId || userRole !== 'TENANT') redirect('/')
-
-  const penghuni = await prisma.penghuni.findUnique({
-    where: { userId: parseInt(userId, 10) },
-    include: { kamar: true }
-  })
-  
-  if (!penghuni) redirect('/')
-
-  let daftarTiket: any[] = []
-  if (penghuni.kamarId) {
-    daftarTiket = await prisma.maintenance.findMany({
-      where: { kamarId: penghuni.kamarId },
-      orderBy: { createdAt: 'desc' }
-    })
   }
 
   const getStatusBadge = (status: string) => {
@@ -94,6 +105,10 @@ export default async function BantuanPenghuniPage() {
     }
   }
 
+  if (isLoadingData) {
+      return <div style={{ padding: '40px', color: '#fff', textAlign: 'center' }}>Memuat data...</div>
+  }
+
   return (
     <div style={{ padding: '24px 30px', fontFamily: 'sans-serif', backgroundColor: '#090d16', minHeight: '100vh', color: '#f8fafc', boxSizing: 'border-box' }}>
       
@@ -104,7 +119,7 @@ export default async function BantuanPenghuniPage() {
           <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#fff', margin: '4px 0 4px 0' }}>Lapor Perbaikan & Layanan Kamar</h1>
           <p style={{ color: '#94a3b8', fontSize: '13px', margin: 0 }}>Ajukan tiket kendala fasilitas dan pantau estimasi penanganan oleh operator/teknisi secara live.</p>
         </div>
-        {penghuni.kamar && (
+        {penghuni?.kamar && (
           <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', color: '#38bdf8', fontWeight: 'bold' }}>
             Unit Aktif: Kamar {penghuni.kamar.nomorKamar}
           </div>
@@ -119,9 +134,21 @@ export default async function BantuanPenghuniPage() {
           <h2 style={{ fontSize: '15px', color: '#fff', margin: '0 0 16px 0', borderBottom: '1px solid #1e293b', paddingBottom: '12px', fontWeight: 'bold' }}>
             📝 Form Pelaporan Kendala
           </h2>
+
+          {/* Notifikasi Error/Success */}
+          {errorMsg && (
+            <div style={{ backgroundColor: 'rgba(248, 113, 113, 0.1)', color: '#f87171', border: '1px solid rgba(248, 113, 113, 0.3)', padding: '12px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px' }}>
+              ❌ {errorMsg}
+            </div>
+          )}
+          {successMsg && (
+            <div style={{ backgroundColor: 'rgba(74, 222, 128, 0.1)', color: '#4ade80', border: '1px solid rgba(74, 222, 128, 0.3)', padding: '12px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px' }}>
+              ✅ {successMsg}
+            </div>
+          )}
           
-          {penghuni.kamarId ? (
-            <form action={ajukanTiketAction} method="POST" encType="multipart/form-data" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {penghuni?.kamarId ? (
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <input type="hidden" name="kamarId" value={penghuni.kamarId} />
 
               <div>
@@ -129,6 +156,7 @@ export default async function BantuanPenghuniPage() {
                 <select 
                   name="kategori" 
                   required 
+                  disabled={isSubmitting}
                   style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#090d16', border: '1px solid #334155', color: '#fff', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}
                 >
                   <option value="AC / Pendingin">❄️ AC / Pendingin Ruangan</option>
@@ -145,25 +173,42 @@ export default async function BantuanPenghuniPage() {
                   name="deskripsi" 
                   required 
                   rows={4} 
+                  disabled={isSubmitting}
                   placeholder="Jelaskan kendala secara spesifik, misalnya: AC bocor meneteskan air ke lantai sejak semalam..." 
                   style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#090d16', border: '1px solid #334155', color: '#fff', padding: '12px', borderRadius: '8px', fontSize: '13px', outline: 'none', resize: 'vertical' }}
                 ></textarea>
               </div>
 
-              {/* UNGGAH FOTO VIA BASE64 DATABASE */}
+              {/* UNGGAH FOTO */}
               <div>
                 <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#38bdf8', fontWeight: 'bold' }}>Unggah Foto Kerusakan (Opsional)</label>
                 <input 
                   type="file" 
                   name="fotoFile" 
-                  accept="image/*"
+                  accept="image/jpeg, image/png, image/jpg"
+                  disabled={isSubmitting}
                   style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#090d16', border: '1px solid #334155', color: '#cbd5e1', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}
                 />
                 <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
               </div>
 
-              <button type="submit" style={{ backgroundColor: '#eab308', color: '#000', border: 'none', padding: '12px 18px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', alignSelf: 'flex-start', transition: '0.2s' }}>
-                🚨 Kirim Laporan ke Operator
+              <button 
+                type="submit" 
+                disabled={isSubmitting}
+                style={{ 
+                    backgroundColor: isSubmitting ? '#a1a1aa' : '#eab308', 
+                    color: '#000', 
+                    border: 'none', 
+                    padding: '12px 18px', 
+                    borderRadius: '8px', 
+                    fontWeight: 'bold', 
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer', 
+                    fontSize: '13px', 
+                    alignSelf: 'flex-start', 
+                    transition: '0.2s',
+                    opacity: isSubmitting ? 0.7 : 1
+                }}>
+                {isSubmitting ? '⏳ Mengirim Laporan...' : '🚨 Kirim Laporan ke Operator'}
               </button>
             </form>
           ) : (

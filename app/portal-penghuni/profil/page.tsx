@@ -5,10 +5,10 @@ import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
 
 // ==========================================
-// SERVER ACTIONS (Base64 Database Storage & Validasi Maks 2 MB)
+// SERVER ACTIONS (Enhanced with Error Handling & Validation)
 // ==========================================
 
-// 1. Action untuk Mengajukan/Mengunggah KTP (Mandiri oleh Tenant via Base64)
+// 1. Action untuk Mengajukan/Mengunggah KTP (Base64 & Approval System)
 async function ajukanPembaruanKtpAction(formData: FormData) {
   'use server'
   const file = formData.get('fileKtp') as File
@@ -16,7 +16,7 @@ async function ajukanPembaruanKtpAction(formData: FormData) {
   
   if (!file || file.size === 0 || !penghuniId) return
 
-  // PENGAMANAN: Batas maksimal ukuran file adalah 2 MB
+  // Proteksi server-side: Batas maksimal ukuran file 2 MB
   const MAX_SIZE = 2 * 1024 * 1024
   if (file.size > MAX_SIZE) {
     console.error('Gagal: Ukuran file KTP terlalu besar (Maksimal 2 MB)')
@@ -30,17 +30,15 @@ async function ajukanPembaruanKtpAction(formData: FormData) {
     const base64String = buffer.toString('base64')
     const fileDataUrl = base64Flag + base64String
 
-    // Cek apakah penghuni sudah memiliki KTP sebelumnya
     const penghuni = await prisma.penghuni.findUnique({ where: { id: penghuniId } })
 
     if (!penghuni?.fotoKtp) {
-      // Jika KTP benar-benar kosong, langsung setel sebagai KTP utama
       await prisma.penghuni.update({
         where: { id: penghuniId },
         data: { fotoKtp: fileDataUrl }
       })
     } else {
-      // Jika sudah ada, masukkan ke tabel persetujuan berkas (Approval System)
+      // Masuk ke sistem approval jika KTP sudah ada sebelumnya
       await prisma.persetujuanBerkas.create({
         data: {
           penghuniId: penghuniId,
@@ -66,24 +64,28 @@ async function updateProfilTenantAction(formData: FormData) {
 
   if (!userId || !penghuniId) return
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      namaLengkap: namaAkun ? namaAkun.trim() : null
-    }
-  })
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        namaLengkap: namaAkun ? namaAkun.trim() : null
+      }
+    })
 
-  await prisma.penghuni.update({
-    where: { id: penghuniId },
-    data: {
-      nomorHp: nomorHp ? nomorHp.trim() : ''
-    }
-  })
+    await prisma.penghuni.update({
+      where: { id: penghuniId },
+      data: {
+        nomorHp: nomorHp ? nomorHp.trim() : ''
+      }
+    })
+  } catch (error) {
+    console.error('Gagal memperbarui profil:', error)
+  }
 
   revalidatePath('/portal-penghuni/profil')
 }
 
-// 3. Action untuk Ubah Password Mandiri oleh Tenant
+// 3. Action untuk Ubah Password Mandiri oleh Tenant (Dilindungi Try-Catch)
 async function updatePasswordAction(formData: FormData) {
   'use server'
   const userIdStr = formData.get('userId') as string
@@ -91,19 +93,23 @@ async function updatePasswordAction(formData: FormData) {
 
   if (!userIdStr || !passwordBaru || passwordBaru.length < 6) return
 
-  const userId = parseInt(userIdStr, 10)
-  const hashedPassword = await bcrypt.hash(passwordBaru, 10)
+  try {
+    const userId = parseInt(userIdStr, 10)
+    const hashedPassword = await bcrypt.hash(passwordBaru, 10)
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { password: hashedPassword }
-  })
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword }
+    })
+  } catch (error) {
+    console.error('Gagal memperbarui kata sandi:', error)
+  }
 
   revalidatePath('/portal-penghuni/profil')
 }
 
 // ==========================================
-// HALAMAN PENGATURAN / PROFIL TENANT (PRO B2B VERSION)
+// HALAMAN PENGATURAN / PROFIL TENANT (ENTERPRISE EDITION)
 // ==========================================
 export default async function ProfilPenghuniPage() {
   const cookieStore = await cookies()
@@ -229,6 +235,7 @@ export default async function ProfilPenghuniPage() {
                   type="password" 
                   name="passwordBaru" 
                   required 
+                  minLength={6}
                   placeholder="••••••••" 
                   style={{ width: '100%', backgroundColor: '#090d16', border: '1px solid #334155', color: '#fff', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box', outline: 'none' }} 
                 />
@@ -281,21 +288,49 @@ export default async function ProfilPenghuniPage() {
                     <p style={{ margin: '4px 0 0 0', color: '#94a3b8', fontSize: '11px' }}>Berkas baru Anda sedang menunggu persetujuan dari pengelola/owner kos.</p>
                   </div>
                 ) : (
-                  <form action={ajukanPembaruanKtpAction} encType="multipart/form-data" style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '14px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <form 
+                    action={ajukanPembaruanKtpAction} 
+                    encType="multipart/form-data" 
+                    onSubmit={(e) => {
+                      const form = e.currentTarget;
+                      const input = form.querySelector('input[name="fileKtp"]') as HTMLInputElement;
+                      if (input && input.files && input.files[0]) {
+                        if (input.files[0].size > 2 * 1024 * 1024) {
+                          alert('Ukuran file melebihi batas maksimal 2 MB!');
+                          e.preventDefault();
+                        }
+                      }
+                    }}
+                    style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '14px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}
+                  >
                     <input type="hidden" name="penghuniId" value={penghuni.id} />
                     <p style={{ margin: 0, fontSize: '11px', color: '#cbd5e1' }}>Ingin memperbarui data KTP? Ajukan file baru ke pengelola:</p>
                     <span style={{ fontSize: '10px', color: '#94a3b8' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
-                    <input type="file" name="fileKtp" accept="image/*" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '6px', borderRadius: '6px', fontSize: '11px', border: '1px solid #334155', cursor: 'pointer' }} />
+                    <input type="file" name="fileKtp" accept="image/jpeg,image/png" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '6px', borderRadius: '6px', fontSize: '11px', border: '1px solid #334155', cursor: 'pointer' }} />
                     <button type="submit" style={{ backgroundColor: '#38bdf8', color: '#090d16', border: 'none', padding: '6px 12px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '11px', alignSelf: 'flex-start' }}>Ajukan Pembaruan KTP</button>
                   </form>
                 )}
               </div>
             ) : (
-              <form action={ajukanPembaruanKtpAction} encType="multipart/form-data" style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <form 
+                action={ajukanPembaruanKtpAction} 
+                encType="multipart/form-data" 
+                onSubmit={(e) => {
+                  const form = e.currentTarget;
+                  const input = form.querySelector('input[name="fileKtp"]') as HTMLInputElement;
+                  if (input && input.files && input.files[0]) {
+                    if (input.files[0].size > 2 * 1024 * 1024) {
+                      alert('Ukuran file melebihi batas maksimal 2 MB!');
+                      e.preventDefault();
+                    }
+                  }
+                }}
+                style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '10px' }}
+              >
                 <input type="hidden" name="penghuniId" value={penghuni.id} />
                 <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1' }}>Unggah foto/scan KTP Anda untuk keperluan validasi hukum sewa:</p>
                 <span style={{ fontSize: '10px', color: '#94a3b8' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
-                <input type="file" name="fileKtp" accept="image/*" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '8px', borderRadius: '6px', fontSize: '12px', border: '1px solid #334155', cursor: 'pointer' }} />
+                <input type="file" name="fileKtp" accept="image/jpeg,image/png" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '8px', borderRadius: '6px', fontSize: '12px', border: '1px solid #334155', cursor: 'pointer' }} />
                 <button type="submit" style={{ backgroundColor: '#4ade80', color: '#090d16', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px', alignSelf: 'flex-start' }}>Unggah KTP Sekarang</button>
               </form>
             )}
