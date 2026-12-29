@@ -1,290 +1,331 @@
 import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
-import { writeFile } from 'fs/promises'
-import path from 'path'
 import { revalidatePath } from 'next/cache'
+import bcrypt from 'bcryptjs'
+import FormKtp from './FormKtp'
 
-// Server Action untuk memproses unggah file KTP dari halaman Profil (Tersimpan di tabel Penghuni)
-async function uploadKtpAction(formData: FormData) {
+// ==========================================
+// SERVER ACTIONS (Enhanced with Error Handling & Validation)
+// ==========================================
+
+// 1. Action untuk Mengajukan/Mengunggah KTP (Base64 & Approval System)
+async function ajukanPembaruanKtpAction(formData: FormData) {
   'use server'
   const file = formData.get('fileKtp') as File
   const penghuniId = parseInt(formData.get('penghuniId') as string, 10)
-
+  
   if (!file || file.size === 0 || !penghuniId) return
 
+  // Proteksi server-side: Batas maksimal ukuran file 2 MB
+  const MAX_SIZE = 2 * 1024 * 1024
+  if (file.size > MAX_SIZE) {
+    console.error('Gagal: Ukuran file KTP terlalu besar (Maksimal 2 MB)')
+    return
+  }
+
   try {
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    const originalName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
-    const fileName = `ktp-${penghuniId}-${Date.now()}-${originalName}`
-    const filePath = path.join(process.cwd(), 'public', 'uploads', fileName)
+    const base64Flag = `data:${file.type};base64,`
+    const base64String = buffer.toString('base64')
+    const fileDataUrl = base64Flag + base64String
 
-    await writeFile(filePath, buffer)
+    const penghuni = await prisma.penghuni.findUnique({ where: { id: penghuniId } })
 
-    await prisma.penghuni.update({
-      where: { id: penghuniId },
-      data: { fotoKtp: `/uploads/${fileName}` }
-    })
-
-    revalidatePath('/portal-penghuni/profil')
+    if (!penghuni?.fotoKtp) {
+      await prisma.penghuni.update({
+        where: { id: penghuniId },
+        data: { fotoKtp: fileDataUrl }
+      })
+    } else {
+      // Masuk ke sistem approval jika KTP sudah ada sebelumnya
+      await prisma.persetujuanBerkas.create({
+        data: {
+          penghuniId: penghuniId,
+          fotoKtpBaru: fileDataUrl,
+          status: 'PENDING'
+        }
+      })
+    }
   } catch (error) {
-    console.error('Gagal mengunggah KTP:', error)
+    console.error('Gagal memproses file KTP:', error)
   }
+  
+  revalidatePath('/portal-penghuni/profil')
 }
 
-// Server Action untuk memproses unggah Foto Profil (Tersimpan di tabel User sesuai skema database Anda)
-async function uploadFotoProfilAction(formData: FormData) {
+// 2. Action untuk Memperbarui Nama Tampilan Akun & No HP
+async function updateProfilTenantAction(formData: FormData) {
   'use server'
-  const file = formData.get('fileFotoProfil') as File
   const userId = parseInt(formData.get('userId') as string, 10)
-
-  if (!file || file.size === 0 || !userId) return
-
-  try {
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-    const originalName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
-    const fileName = `profil-user-${userId}-${Date.now()}-${originalName}`
-    const filePath = path.join(process.cwd(), 'public', 'uploads', fileName)
-
-    await writeFile(filePath, buffer)
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: { fotoProfil: `/uploads/${fileName}` }
-    })
-
-    revalidatePath('/portal-penghuni/profil')
-    revalidatePath('/portal-penghuni')
-  } catch (error) {
-    console.error('Gagal mengunggah foto profil:', error)
-  }
-}
-
-// Server Action untuk memperbarui nomor kontak mandiri (Nama Tetap Terkunci / Read-Only)
-async function updateKontakAction(formData: FormData) {
-  'use server'
   const penghuniId = parseInt(formData.get('penghuniId') as string, 10)
+  const namaAkun = formData.get('namaAkun') as string
   const nomorHp = formData.get('nomorHp') as string
 
-  if (!penghuniId || !nomorHp) return
+  if (!userId || !penghuniId) return
 
   try {
-    await prisma.penghuni.update({
-      where: { id: penghuniId },
+    await prisma.user.update({
+      where: { id: userId },
       data: {
-        nomorHp: nomorHp.trim()
+        namaLengkap: namaAkun ? namaAkun.trim() : null
       }
     })
 
-    revalidatePath('/portal-penghuni/profil')
-    revalidatePath('/portal-penghuni')
+    await prisma.penghuni.update({
+      where: { id: penghuniId },
+      data: {
+        nomorHp: nomorHp ? nomorHp.trim() : ''
+      }
+    })
   } catch (error) {
-    console.error('Gagal memperbarui kontak:', error)
+    console.error('Gagal memperbarui profil:', error)
   }
+
+  revalidatePath('/portal-penghuni/profil')
 }
 
+// 3. Action untuk Ubah Password Mandiri oleh Tenant (Dilindungi Try-Catch)
+async function updatePasswordAction(formData: FormData) {
+  'use server'
+  const userIdStr = formData.get('userId') as string
+  const passwordBaru = formData.get('passwordBaru') as string
+
+  if (!userIdStr || !passwordBaru || passwordBaru.length < 6) return
+
+  try {
+    const userId = parseInt(userIdStr, 10)
+    const hashedPassword = await bcrypt.hash(passwordBaru, 10)
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword }
+    })
+  } catch (error) {
+    console.error('Gagal memperbarui kata sandi:', error)
+  }
+
+  revalidatePath('/portal-penghuni/profil')
+}
+
+// ==========================================
+// HALAMAN PENGATURAN / PROFIL TENANT (ENTERPRISE EDITION)
+// ==========================================
 export default async function ProfilPenghuniPage() {
   const cookieStore = await cookies()
   const userId = cookieStore.get('user_id')?.value
   const userRole = cookieStore.get('user_role')?.value?.trim().toUpperCase()
 
-  if (!userId || userRole !== 'TENANT') {
-    redirect('/')
-  }
+  if (!userId || userRole !== 'TENANT') redirect('/')
 
-  const idUser = parseInt(userId, 10)
-  if (isNaN(idUser)) {
-    redirect('/')
-  }
+  const parsedUserId = parseInt(userId, 10)
 
-  // Mengambil data User beserta relasi Penghuni, Kamar, dan Kontrak
-  const userData = await prisma.user.findUnique({
-    where: { id: idUser },
-    include: {
-      penghuni: {
-        include: {
-          kamar: true,
-          kontrak: {
-            orderBy: { createdAt: 'desc' },
-            take: 1
-          }
-        }
-      }
-    }
+  const penghuni = await prisma.penghuni.findUnique({
+    where: { userId: parsedUserId },
+    include: { kamar: true, user: true }
+  })
+  if (!penghuni) redirect('/')
+
+  const pengajuanAktif = await prisma.persetujuanBerkas.findFirst({
+    where: { penghuniId: penghuni.id, status: 'PENDING' },
+    orderBy: { createdAt: 'desc' }
   })
 
-  if (!userData || !userData.penghuni) redirect('/')
-  const penghuni = userData.penghuni
+  const settingsList = await prisma.setting.findMany({
+    where: {
+      key: { in: ['wifi_ssid', 'wifi_password'] }
+    }
+  })
+  const wifiSsid = settingsList.find(s => s.key === 'wifi_ssid')?.value || 'KosApp_HighSpeed_VIP'
+  const wifiPassword = settingsList.find(s => s.key === 'wifi_password')?.value || 'JuaraBersama2026!'
 
   return (
-    <div style={{ backgroundColor: '#090d16', color: '#f8fafc', minHeight: '100vh', padding: '30px', fontFamily: 'sans-serif', boxSizing: 'border-box' }}>
-      <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ padding: '24px 30px', fontFamily: 'sans-serif', backgroundColor: '#090d16', minHeight: '100vh', color: '#f8fafc', boxSizing: 'border-box' }}>
+      
+      {/* HEADER UTAMA */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #1e293b', paddingBottom: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: '#38bdf8', fontWeight: 'bold' }}>TENANT SELF-SERVICE PORTAL</span>
+          <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#fff', margin: '4px 0 4px 0' }}>⚙️ Pengaturan Akun & Profil Mandiri</h1>
+          <p style={{ color: '#94a3b8', fontSize: '13px', margin: 0 }}>Kelola data personal, keamanan kredensial akun, serta akses fasilitas hunian Anda dalam satu tempat terpadu.</p>
+        </div>
+      </div>
+
+      {/* GRID KONTEN UTAMA */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '24px', alignItems: 'start' }}>
         
-        {/* HEADER */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: '#38bdf8', fontWeight: 'bold' }}>TENANT SELF-SERVICE PORTAL</span>
-            <h1 style={{ fontSize: '26px', fontWeight: 'bold', color: '#fff', margin: '4px 0 6px 0' }}>⚙️ Profil & Tata Tertib Hunian</h1>
-            <p style={{ color: '#94a3b8', fontSize: '14px', margin: 0 }}>Kelola foto profil akun, nomor kontak, dokumen KTP, dan pelajari aturan hunian.</p>
+        {/* KOLOM KIRI */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          
+          {/* KOTAK 1: EDIT DATA AKUN & KONTAK */}
+          <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: '#38bdf8' }}></div>
+            <h2 style={{ fontSize: '15px', color: '#fff', margin: '0 0 16px 0', borderBottom: '1px solid #1e293b', paddingBottom: '12px', fontWeight: 'bold' }}>
+              📋 Informasi Personal & Akun
+            </h2>
+
+            <form action={updateProfilTenantAction} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <input type="hidden" name="penghuniId" value={penghuni.id} />
+              <input type="hidden" name="userId" value={parsedUserId} />
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px', fontWeight: 'bold' }}>Nama Lengkap Resmi (Sesuai Kontrak/KTP)</label>
+                <input 
+                  type="text" 
+                  value={penghuni.nama} 
+                  disabled 
+                  style={{ width: '100%', backgroundColor: '#1e293b', border: '1px solid #334155', color: '#94a3b8', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box', outline: 'none', cursor: 'not-allowed' }} 
+                />
+                <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>*Data hukum resmi tidak dapat diubah sendiri.</span>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px', fontWeight: 'bold' }}>Nama Panggilan / Nama Tampilan Akun</label>
+                <input 
+                  type="text" 
+                  name="namaAkun" 
+                  defaultValue={penghuni.user?.namaLengkap || ''} 
+                  placeholder="Contoh: Rahmat S." 
+                  style={{ width: '100%', backgroundColor: '#090d16', border: '1px solid #334155', color: '#fff', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box', outline: 'none' }} 
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px', fontWeight: 'bold' }}>Nomor WhatsApp Aktif</label>
+                <input 
+                  type="text" 
+                  name="nomorHp" 
+                  defaultValue={penghuni.nomorHp || ''} 
+                  placeholder="Contoh: 081234567890" 
+                  style={{ width: '100%', backgroundColor: '#090d16', border: '1px solid #334155', color: '#fff', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box', outline: 'none' }} 
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', backgroundColor: '#090d16', borderRadius: '8px', border: '1px solid #1e293b', fontSize: '13px' }}>
+                <span style={{ color: '#64748b' }}>Kamar Terdaftar</span>
+                <span style={{ color: '#4ade80', fontWeight: 'bold' }}>{penghuni.kamar ? `Kamar ${penghuni.kamar.nomorKamar} (${penghuni.kamar.tipe})` : 'Belum Terikat'}</span>
+              </div>
+
+              <button 
+                type="submit" 
+                style={{ backgroundColor: '#38bdf8', color: '#090d16', border: 'none', padding: '10px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px', alignSelf: 'flex-start', marginTop: '4px' }}
+              >
+                Simpan Perubahan Profil
+              </button>
+            </form>
           </div>
-          <div>
-            <Link href="/portal-penghuni" style={{ backgroundColor: '#1e293b', color: '#38bdf8', border: '1px solid #334155', padding: '10px 16px', borderRadius: '8px', fontSize: '13px', textDecoration: 'none', fontWeight: 'bold' }}>
-              ← Kembali ke Dasbor
-            </Link>
+
+          {/* KOTAK 2: KEAMANAN AKUN (UBAH PASSWORD) */}
+          <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: '#f59e0b' }}></div>
+            <h2 style={{ fontSize: '15px', color: '#fff', margin: '0 0 16px 0', borderBottom: '1px solid #1e293b', paddingBottom: '12px', fontWeight: 'bold' }}>
+              🔒 Keamanan & Sandi Akses
+            </h2>
+            
+            <form action={updatePasswordAction} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <input type="hidden" name="userId" value={parsedUserId} />
+              
+              <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8', lineHeight: '1.4' }}>
+                Gunakan sandi yang kuat (minimal 6 karakter) untuk mengamankan akses login portal penghuni Anda.
+              </p>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px', fontWeight: 'bold' }}>Kata Sandi Baru</label>
+                <input 
+                  type="password" 
+                  name="passwordBaru" 
+                  required 
+                  minLength={6}
+                  placeholder="••••••••" 
+                  style={{ width: '100%', backgroundColor: '#090d16', border: '1px solid #334155', color: '#fff', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box', outline: 'none' }} 
+                />
+              </div>
+
+              <button 
+                type="submit" 
+                style={{ backgroundColor: '#d97706', color: '#fff', border: 'none', padding: '10px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px', alignSelf: 'flex-start' }}
+              >
+                Perbarui Kata Sandi
+              </button>
+            </form>
           </div>
+
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+        {/* KOLOM KANAN */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
-          {/* KOLOM KIRI: FOTO PROFIL, KONTAK, & KTP */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {/* KOTAK 3: AKSES FASILITAS (WIFI) */}
+          <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: '#10b981' }}></div>
+            <h2 style={{ fontSize: '15px', color: '#fff', margin: '0 0 16px 0', fontWeight: 'bold' }}>📶 Akses Jaringan Wi-Fi Khusus Penghuni</h2>
+            <div style={{ backgroundColor: '#090d16', border: '1px solid #065f46', padding: '16px', borderRadius: '8px' }}>
+              <p style={{ margin: '0 0 2px 0', color: '#6ee7b7', fontSize: '11px', textTransform: 'uppercase', fontWeight: 'bold' }}>SSID Jaringan</p>
+              <p style={{ margin: '0 0 12px 0', color: '#fff', fontSize: '15px', fontWeight: 'bold' }}>{wifiSsid}</p>
+              <p style={{ margin: '0 0 2px 0', color: '#6ee7b7', fontSize: '11px', textTransform: 'uppercase', fontWeight: 'bold' }}>Kata Sandi Wi-Fi</p>
+              <p style={{ margin: 0, color: '#4ade80', fontSize: '15px', fontFamily: 'monospace', fontWeight: 'bold' }}>{wifiPassword}</p>
+            </div>
+          </div>
+
+          {/* KOTAK 4: DOKUMEN IDENTITAS (KTP) */}
+          <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: penghuni.fotoKtp ? '#4ade80' : '#eab308' }}></div>
+            <h2 style={{ fontSize: '15px', color: '#fff', margin: '0 0 16px 0', fontWeight: 'bold' }}>📁 Berkas Identitas KTP</h2>
             
-            {/* UPLOAD FOTO PROFIL CARD */}
-            <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '14px', padding: '24px', display: 'flex', alignItems: 'center', gap: '20px' }}>
-              <div style={{ width: '70px', height: '70px', borderRadius: '50%', backgroundColor: '#38bdf8', color: '#090d16', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '24px', overflow: 'hidden', flexShrink: 0, border: '2px solid #334155' }}>
-                {userData.fotoProfil ? (
-                  <img src={userData.fotoProfil} alt="Foto Profil" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            {penghuni.fotoKtp ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ backgroundColor: '#090d16', border: '1px solid rgba(74, 222, 128, 0.3)', padding: '14px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <p style={{ margin: '0 0 2px 0', color: '#4ade80', fontSize: '13px', fontWeight: 'bold' }}>✅ Berkas Terverifikasi</p>
+                    <p style={{ margin: 0, color: '#94a3b8', fontSize: '12px' }}>Scan KTP Anda sudah tersimpan di arsip.</p>
+                  </div>
+                  <a href={penghuni.fotoKtp} target="_blank" rel="noopener noreferrer" style={{ backgroundColor: '#166534', color: '#fff', padding: '8px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', textDecoration: 'none' }}>Lihat KTP</a>
+                </div>
+
+                {pengajuanAktif ? (
+                  <div style={{ backgroundColor: 'rgba(234, 179, 8, 0.1)', border: '1px solid rgba(234, 179, 8, 0.3)', padding: '12px', borderRadius: '8px' }}>
+                    <p style={{ margin: 0, color: '#facc15', fontSize: '12px', fontWeight: 'bold' }}>⏳ Pengajuan Perubahan KTP Sedang Ditinjau</p>
+                    <p style={{ margin: '4px 0 0 0', color: '#94a3b8', fontSize: '11px' }}>Berkas baru Anda sedang menunggu persetujuan dari pengelola/owner kos.</p>
+                  </div>
                 ) : (
-                  penghuni.nama ? penghuni.nama.charAt(0).toUpperCase() : 'T'
+                  <FormKtp action={ajukanPembaruanKtpAction} style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '14px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <input type="hidden" name="penghuniId" value={penghuni.id} />
+                    <p style={{ margin: 0, fontSize: '11px', color: '#cbd5e1' }}>Ingin memperbarui data KTP? Ajukan file baru ke pengelola:</p>
+                    <span style={{ fontSize: '10px', color: '#94a3b8' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
+                    <input type="file" name="fileKtp" accept="image/jpeg,image/png" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '6px', borderRadius: '6px', fontSize: '11px', border: '1px solid #334155', cursor: 'pointer' }} />
+                    <button type="submit" style={{ backgroundColor: '#38bdf8', color: '#090d16', border: 'none', padding: '6px 12px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '11px', alignSelf: 'flex-start' }}>Ajukan Pembaruan KTP</button>
+                  </FormKtp>
                 )}
               </div>
-
-              <div style={{ flex: 1 }}>
-                <h3 style={{ fontSize: '15px', color: '#fff', margin: '0 0 4px 0' }}>Foto Profil Akun</h3>
-                <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 12px 0' }}>Unggah foto diri terbaik Anda untuk identitas akun portal.</p>
-                
-                <form action={uploadFotoProfilAction} encType="multipart/form-data" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <input type="hidden" name="userId" value={userData.id} />
-                  <input type="file" name="fileFotoProfil" accept="image/*" required style={{ fontSize: '11px', color: '#cbd5e1' }} />
-                  <button type="submit" style={{ backgroundColor: '#1e293b', color: '#38bdf8', border: '1px solid #334155', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', width: 'fit-content' }}>
-                    📷 Perbarui Foto Profil
-                  </button>
-                </form>
-              </div>
-            </div>
-
-            {/* FORM KONTAK (NAMA LENGKAP TERKUNCI / READ-ONLY) */}
-            <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '14px', padding: '24px' }}>
-              <h2 style={{ fontSize: '16px', color: '#fff', margin: '0 0 16px 0', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>📋 Informasi Administratif</h2>
-              
-              <form action={updateKontakAction} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            ) : (
+              <FormKtp action={ajukanPembaruanKtpAction} style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <input type="hidden" name="penghuniId" value={penghuni.id} />
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#64748b', fontWeight: 'bold', marginBottom: '6px' }}>Nama Lengkap Resmi (Terkunci Sesuai Kontrak)</label>
-                  <input 
-                    type="text" 
-                    value={penghuni.nama} 
-                    disabled 
-                    style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#04060b', border: '1px solid #1e293b', color: '#64748b', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', cursor: 'not-allowed' }} 
-                  />
-                  <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>Perubahan nama lengkap wajib melalui persetujuan operator.</span>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', fontWeight: 'bold', marginBottom: '6px' }}>No. WhatsApp / Telepon Aktif</label>
-                  <input 
-                    type="text" 
-                    name="nomorHp" 
-                    defaultValue={penghuni.nomorHp} 
-                    required 
-                    style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#090d16', border: '1px solid #334155', color: '#fff', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }} 
-                  />
-                </div>
-
-                <div style={{ backgroundColor: '#090d16', border: '1px solid #1e293b', padding: '10px 14px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#64748b', fontSize: '12px' }}>Kamar Terdaftar</span>
-                  <span style={{ color: '#4ade80', fontSize: '12px', fontWeight: 'bold' }}>Kamar {penghuni.kamar?.nomorKamar || '-'}</span>
-                </div>
-
-                <button type="submit" style={{ backgroundColor: '#38bdf8', color: '#090d16', border: 'none', padding: '10px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', marginTop: '4px' }}>
-                  💾 Simpan Kontak WhatsApp
-                </button>
-              </form>
-            </div>
-
-            {/* UPLOAD KTP CARD */}
-            <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '14px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: penghuni.fotoKtp ? '#4ade80' : '#facc15' }}></div>
-              <h2 style={{ fontSize: '16px', color: '#fff', margin: '0 0 16px 0' }}>📁 Dokumen Identitas (KTP)</h2>
-              
-              {penghuni.fotoKtp ? (
-                <div style={{ backgroundColor: '#090d16', border: '1px solid #166534', padding: '16px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <p style={{ margin: '0 0 4px 0', color: '#4ade80', fontSize: '14px', fontWeight: 'bold' }}>✅ Terverifikasi</p>
-                    <p style={{ margin: 0, color: '#94a3b8', fontSize: '12px' }}>KTP sudah diunggah ke sistem.</p>
-                  </div>
-                  <a href={penghuni.fotoKtp} target="_blank" rel="noopener noreferrer" style={{ backgroundColor: '#166534', color: '#fff', padding: '8px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', textDecoration: 'none' }}>
-                    Lihat KTP
-                  </a>
-                </div>
-              ) : (
-                <form action={uploadKtpAction} encType="multipart/form-data" style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <p style={{ margin: 0, color: '#cbd5e1', fontSize: '13px' }}>Anda belum mengunggah foto KTP. Hal ini wajib untuk administrasi hunian.</p>
-                  <input type="hidden" name="penghuniId" value={penghuni.id} />
-                  <input type="file" name="fileKtp" accept="image/*,.pdf" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '8px', borderRadius: '6px', fontSize: '12px', border: '1px solid #334155', cursor: 'pointer' }} />
-                  <button type="submit" style={{ backgroundColor: '#4ade80', color: '#064e3b', border: 'none', padding: '10px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px' }}>
-                    ⬆️ Unggah KTP Sekarang
-                  </button>
-                </form>
-              )}
-            </div>
-
+                <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1' }}>Unggah foto/scan KTP Anda untuk keperluan validasi hukum sewa:</p>
+                <span style={{ fontSize: '10px', color: '#94a3b8' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
+                <input type="file" name="fileKtp" accept="image/jpeg,image/png" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '8px', borderRadius: '6px', fontSize: '12px', border: '1px solid #334155', cursor: 'pointer' }} />
+                <button type="submit" style={{ backgroundColor: '#4ade80', color: '#090d16', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px', alignSelf: 'flex-start' }}>Unggah KTP Sekarang</button>
+              </FormKtp>
+            )}
           </div>
 
-          {/* KOLOM KANAN: WIFI & TATA TERTIB */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            
-            {/* FASILITAS WIFI CARD */}
-            <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '14px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: '#38bdf8' }}></div>
-              <h2 style={{ fontSize: '16px', color: '#fff', margin: '0 0 12px 0' }}>📶 Akses Fasilitas (WiFi)</h2>
-              <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 16px 0', lineHeight: '1.5' }}>
-                Password WiFi diperbarui setiap awal bulan demi keamanan bersama. Akses ini khusus untuk penghuni aktif.
-              </p>
-              <div style={{ backgroundColor: '#090d16', border: '1px solid #0369a1', padding: '16px', borderRadius: '8px' }}>
-                <p style={{ margin: '0 0 4px 0', color: '#7dd3fc', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>SSID Jaringan</p>
-                <p style={{ margin: '0 0 12px 0', color: '#fff', fontSize: '16px', fontWeight: 'bold' }}>KosApp_HighSpeed</p>
-                <p style={{ margin: '0 0 4px 0', color: '#7dd3fc', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Kata Sandi Saat Ini</p>
-                <p style={{ margin: 0, color: '#4ade80', fontSize: '16px', fontFamily: 'monospace', fontWeight: 'bold' }}>JuaraBersama2026!</p>
+          {/* KOTAK 5: PERATURAN KOS */}
+          <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '24px' }}>
+            <h2 style={{ fontSize: '15px', color: '#fff', margin: '0 0 16px 0', borderBottom: '1px solid #1e293b', paddingBottom: '12px', fontWeight: 'bold' }}>
+              📜 Tata Tertib & Peraturan Kos
+            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
+              <div>
+                <h4 style={{ margin: '0 0 4px 0', color: '#fff', fontWeight: 'bold' }}>🌙 Kebijakan Jam Malam Tamu</h4>
+                <p style={{ margin: 0, color: '#94a3b8', fontSize: '12px' }}>Tamu non-penghuni/lawan jenis di area kamar maksimal pukul 22.00 WITA demi kenyamanan bersama.</p>
+              </div>
+              <div style={{ borderTop: '1px solid #1e293b', paddingTop: '12px' }}>
+                <h4 style={{ margin: '0 0 4px 0', color: '#fff', fontWeight: 'bold' }}>🧹 Kebersihan & Fasilitas Bersama</h4>
+                <p style={{ margin: 0, color: '#94a3b8', fontSize: '12px' }}>Wajib menjaga kebersihan dapur bersama, membuang sampah pada tempatnya, dan merawat fasilitas unit.</p>
               </div>
             </div>
-
-            {/* TATA TERTIB CARD */}
-            <div style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '14px', padding: '24px' }}>
-              <h2 style={{ fontSize: '16px', color: '#fff', margin: '0 0 16px 0', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>📜 Peraturan Kos (House Rules)</h2>
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                  <span style={{ fontSize: '20px' }}>🌙</span>
-                  <div>
-                    <h4 style={{ margin: '0 0 4px 0', color: '#fff', fontSize: '14px' }}>Jam Malam Tamu</h4>
-                    <p style={{ margin: 0, color: '#94a3b8', fontSize: '13px', lineHeight: '1.5' }}>Tamu lawan jenis dilarang berada di dalam kamar melebihi pukul 22.00 WITA.</p>
-                  </div>
-                </div>
-                
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                  <span style={{ fontSize: '20px' }}>🧹</span>
-                  <div>
-                    <h4 style={{ margin: '0 0 4px 0', color: '#fff', fontSize: '14px' }}>Kebersihan Lingkungan</h4>
-                    <p style={{ margin: 0, color: '#94a3b8', fontSize: '13px', lineHeight: '1.5' }}>Wajib menjaga kebersihan area dapur umum dan lorong depan kamar masing-masing.</p>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                  <span style={{ fontSize: '20px' }}>⚡</span>
-                  <div>
-                    <h4 style={{ margin: '0 0 4px 0', color: '#fff', fontSize: '14px' }}>Penghematan Energi</h4>
-                    <p style={{ margin: 0, color: '#94a3b8', fontSize: '13px', lineHeight: '1.5' }}>Harap mematikan AC dan lampu saat meninggalkan kamar dalam waktu lama.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
           </div>
+
         </div>
 
       </div>
