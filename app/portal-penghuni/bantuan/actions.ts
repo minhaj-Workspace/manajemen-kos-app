@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
+import { penghuniSaya } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 
@@ -22,7 +23,8 @@ export async function getPenghuniData() {
 
 // Mengambil riwayat tiket berdasarkan ID Kamar
 export async function getTiketPenghuni(kamarId: number) {
-  if (!kamarId) return []
+  const penghuni = await penghuniSaya()
+  if (!kamarId || kamarId !== penghuni.kamarId) return []
   
   const tiket = await prisma.maintenance.findMany({
     where: { kamarId: kamarId },
@@ -33,7 +35,7 @@ export async function getTiketPenghuni(kamarId: number) {
 
 // Menangani pengiriman tiket dari Form Client
 export async function ajukanTiketAction(formData: FormData) {
-  const kamarId = formData.get('kamarId') as string
+  const kamarId = (await penghuniSaya()).kamarId
   const kategori = formData.get('kategori') as string
   const deskripsi = formData.get('deskripsi') as string
   const fotoFile = formData.get('fotoFile') as File | null
@@ -69,7 +71,7 @@ export async function ajukanTiketAction(formData: FormData) {
   try {
     await prisma.maintenance.create({
       data: { 
-        kamarId: parseInt(kamarId, 10), 
+        kamarId, 
         deskripsi: deskripsiLengkap, 
         status: 'PENDING', 
         tanggungJawab: 'Pengelola', 

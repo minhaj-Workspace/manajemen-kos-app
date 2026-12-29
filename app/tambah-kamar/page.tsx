@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { wajibPengelola } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -10,6 +11,7 @@ import { StatusKamar } from '@prisma/client'
 // ==========================================
 async function tambahKamarAction(formData: FormData) {
   'use server'
+  await wajibPengelola()
 
   const nomorKamar = formData.get('nomorKamar') as string
   const tipe = formData.get('tipe') as string

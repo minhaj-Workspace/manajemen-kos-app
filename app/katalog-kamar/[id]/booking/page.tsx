@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { cookies } from 'next/headers'
+import { ambilSesi } from '@/lib/akses'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 
@@ -8,10 +8,10 @@ import Link from 'next/link'
 // ==========================================
 async function submitBookingAction(formData: FormData) {
   'use server'
-  const cookieStore = await cookies()
-  const userId = cookieStore.get('user_id')?.value
-
-  if (!userId) redirect('/login')
+  const sesi = await ambilSesi()
+  if (!sesi) redirect('/login')
+  if (sesi.role !== 'TENANT') throw new Error('Akses ditolak')
+  const userId = String(sesi.id)
 
   const kamarId = parseInt(formData.get('kamarId') as string, 10)
   const nama = formData.get('nama') as string

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { wajibPenghuni } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -8,10 +9,7 @@ import { revalidatePath } from 'next/cache'
 // ==========================================
 async function prosesKontrakAction(formData: FormData) {
   'use server'
-  const cookieStore = await cookies()
-  const userIdStr = cookieStore.get('user_id')?.value
-  if (!userIdStr) return
-  const userId = parseInt(userIdStr, 10)
+  const userId = (await wajibPenghuni()).id
 
   const mode = formData.get('mode') as string // 'ONBOARDING' atau 'PERUBAHAN'
   const kamarId = parseInt(formData.get('kamarId') as string, 10)

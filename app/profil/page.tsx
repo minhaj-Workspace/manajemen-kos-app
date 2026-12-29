@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { penghuniSaya, wajibPenghuni } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -10,9 +11,9 @@ import { revalidatePath } from 'next/cache'
 async function uploadKtpAction(formData: FormData) {
   'use server'
   const file = formData.get('fileKtp') as File
-  const penghuniId = parseInt(formData.get('penghuniId') as string, 10)
+  const penghuniId = (await penghuniSaya()).id
 
-  if (!file || file.size === 0 || !penghuniId) return
+  if (!file || file.size === 0) return
 
   try {
     const bytes = await file.arrayBuffer()
@@ -38,9 +39,9 @@ async function uploadKtpAction(formData: FormData) {
 async function uploadFotoProfilAction(formData: FormData) {
   'use server'
   const file = formData.get('fileFotoProfil') as File
-  const userId = parseInt(formData.get('userId') as string, 10)
+  const userId = (await wajibPenghuni()).id
 
-  if (!file || file.size === 0 || !userId) return
+  if (!file || file.size === 0) return
 
   try {
     const bytes = await file.arrayBuffer()
@@ -66,10 +67,10 @@ async function uploadFotoProfilAction(formData: FormData) {
 // Server Action untuk memperbarui nomor kontak mandiri (Nama Tetap Terkunci / Read-Only)
 async function updateKontakAction(formData: FormData) {
   'use server'
-  const penghuniId = parseInt(formData.get('penghuniId') as string, 10)
+  const penghuniId = (await penghuniSaya()).id
   const nomorHp = formData.get('nomorHp') as string
 
-  if (!penghuniId || !nomorHp) return
+  if (!nomorHp) return
 
   try {
     await prisma.penghuni.update({

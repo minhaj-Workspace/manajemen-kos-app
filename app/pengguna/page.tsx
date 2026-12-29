@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { wajibOwner } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -9,10 +10,12 @@ import { revalidatePath } from 'next/cache'
 // ==========================================
 async function updateRoleAction(formData: FormData) {
   'use server'
+  const owner = await wajibOwner()
   const userId = parseInt(formData.get('userId') as string, 10)
   const newRole = formData.get('newRole') as 'TENANT' | 'OPERATOR' | 'OWNER'
 
-  if (!userId || !newRole) return
+  if (!userId || !['TENANT', 'OPERATOR', 'OWNER'].includes(newRole)) return
+  if (userId === owner.id) return // Owner tidak bisa menurunkan dirinya sendiri
 
   await prisma.user.update({
     where: { id: userId },
@@ -95,6 +98,9 @@ export default async function PenggunaPage() {
                       </span>
                     </td>
                     <td style={{ padding: '15px', textAlign: 'center' }}>
+                      {userRole !== 'OWNER' ? (
+                        <span style={{ color: '#a0aec0', fontSize: '12px' }}>Hanya Owner</span>
+                      ) : (
                       <form action={updateRoleAction} style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', margin: 0 }}>
                         <input type="hidden" name="userId" value={user.id} />
                         <input 
@@ -118,6 +124,7 @@ export default async function PenggunaPage() {
                           {isOperatorOrOwner ? 'Turunkan jadi TENANT' : 'Jadikan OPERATOR'}
                         </button>
                       </form>
+                      )}
                     </td>
                   </tr>
                 )

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { wajibPengelola } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -10,6 +11,7 @@ import { StatusInvoice } from '@prisma/client' // Sesuaikan dengan enum Prisma i
 // ==========================================
 async function simpanTagihanAction(formData: FormData) {
   'use server'
+  await wajibPengelola()
   const kamarId = formData.get('kamarId') as string
   const jumlah = formData.get('jumlah') as string
   const jatuhTempo = formData.get('jatuhTempo') as string

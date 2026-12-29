@@ -143,7 +143,7 @@ async function deleteUserAction(formData: FormData) {
     })
     if (!targetUser) return
     
-    if (currentUserRole === 'operator' && targetUser.role === 'OWNER') return
+    if (currentUserRole === 'operator' && targetUser.role !== 'TENANT') return
 
     await prisma.$transaction(async (tx) => {
       // PERBAIKAN TypeScript: Relasi 1-to-1 adalah object tunggal, bukan array, jadi cukup cek eksistensinya
@@ -537,7 +537,9 @@ export default async function SettingPage() {
                                   Jadikan {targetRole}
                                 </button>
                               </form>
-                              <DeleteUserForm userId={u.id} actionFn={deleteUserAction} />
+                              {(userRole === 'owner' || u.role === 'TENANT') && (
+                                <DeleteUserForm userId={u.id} actionFn={deleteUserAction} />
+                              )}
                             </>
                           ) : (
                             <span className="text-[10px] text-slate-500 italic px-3 py-1.5 bg-slate-900 rounded-lg">Protected Owner</span>

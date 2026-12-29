@@ -1,9 +1,16 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { ambilSesi } from '@/lib/akses'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
+  // Hanya Owner/Operator yang boleh mengunduh laporan
+  const sesi = await ambilSesi()
+  if (!sesi || (sesi.role !== 'OWNER' && sesi.role !== 'OPERATOR')) {
+    return new NextResponse('Akses ditolak. Silakan login sebagai pengelola.', { status: 401 })
+  }
+
   try {
     // Ambil data invoice dengan relasi lengkap ke kamar dan penghuni
     const invoicesEnterprise = await prisma.invoice.findMany({

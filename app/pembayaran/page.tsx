@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { penghuniSaya } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -14,11 +15,18 @@ async function bayarTagihanAction(formData: FormData) {
   
   const buktiBayarUrl = fileBukti && fileBukti.size > 0 ? fileBukti.name : "bukti-transfer.jpg"
   
-  await prisma.invoice.update({
-    where: { id: invoiceId },
-    data: { 
+  const penghuni = await penghuniSaya()
+
+  // Hanya tagihan milik sendiri (atau kamar sendiri) yang belum lunas
+  await prisma.invoice.updateMany({
+    where: {
+      id: invoiceId,
+      status: { not: 'LUNAS' },
+      OR: [{ penghuniId: penghuni.id }, ...(penghuni.kamarId ? [{ kamarId: penghuni.kamarId }] : [])]
+    },
+    data: {
       status: 'MENUNGGU_VERIFIKASI', // Enum Mutakhir
-      buktiBayarUrl: buktiBayarUrl 
+      buktiBayarUrl: buktiBayarUrl
     }
   })
 

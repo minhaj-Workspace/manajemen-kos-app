@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { penghuniSaya, wajibPenghuni } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -13,9 +14,9 @@ import FormKtp from './FormKtp'
 async function ajukanPembaruanKtpAction(formData: FormData) {
   'use server'
   const file = formData.get('fileKtp') as File
-  const penghuniId = parseInt(formData.get('penghuniId') as string, 10)
+  const penghuniId = (await penghuniSaya()).id
   
-  if (!file || file.size === 0 || !penghuniId) return
+  if (!file || file.size === 0) return
 
   // Proteksi server-side: Batas maksimal ukuran file 2 MB
   const MAX_SIZE = 2 * 1024 * 1024
@@ -58,12 +59,11 @@ async function ajukanPembaruanKtpAction(formData: FormData) {
 // 2. Action untuk Memperbarui Nama Tampilan Akun & No HP
 async function updateProfilTenantAction(formData: FormData) {
   'use server'
-  const userId = parseInt(formData.get('userId') as string, 10)
-  const penghuniId = parseInt(formData.get('penghuniId') as string, 10)
+  const { id: penghuniId, userId: pemilikId } = await penghuniSaya()
+  const userId = pemilikId!
   const namaAkun = formData.get('namaAkun') as string
   const nomorHp = formData.get('nomorHp') as string
 
-  if (!userId || !penghuniId) return
 
   try {
     await prisma.user.update({
@@ -89,13 +89,12 @@ async function updateProfilTenantAction(formData: FormData) {
 // 3. Action untuk Ubah Password Mandiri oleh Tenant (Dilindungi Try-Catch)
 async function updatePasswordAction(formData: FormData) {
   'use server'
-  const userIdStr = formData.get('userId') as string
+  const userId = (await wajibPenghuni()).id
   const passwordBaru = formData.get('passwordBaru') as string
 
-  if (!userIdStr || !passwordBaru || passwordBaru.length < 6) return
+  if (!passwordBaru || passwordBaru.length < 6) return
 
   try {
-    const userId = parseInt(userIdStr, 10)
     const hashedPassword = await bcrypt.hash(passwordBaru, 10)
 
     await prisma.user.update({

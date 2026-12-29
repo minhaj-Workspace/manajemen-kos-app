@@ -4,9 +4,9 @@ import { prisma } from '@/lib/prisma'
 // Endpoint ini dirancang untuk dipanggil oleh Cron Job otomatis setiap pukul 00:01 WITA
 export async function GET(request: Request) {
   try {
-    // 1. Keamanan Opsional: Cek Secret Token dari Header Cron (Vercel Cron / External Scheduler)
+    // 1. Keamanan Wajib: Cek Secret Token dari Header Cron (Vercel Cron / External Scheduler)
     const authHeader = request.headers.get('authorization')
-    if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
