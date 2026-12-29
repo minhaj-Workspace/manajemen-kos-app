@@ -3,7 +3,8 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
-import { SubmitSettingBtn, DeleteUserForm } from '@/components/SettingsClientActions'
+import { SubmitSettingBtn, DeleteUserForm, UbahPeranForm } from '@/components/SettingsClientActions'
+import { ambilSesi, wajibPengelola, wajibOwner } from '@/lib/akses'
 
 // ==========================================
 // ENTERPRISE SERVER ACTIONS (SANGAT AMAN & VERCEL READY)
@@ -78,54 +79,67 @@ async function changePasswordAction(formData: FormData) {
   revalidatePath('/settings')
 }
 
+// Owner mengubah langsung. Operator hanya boleh mengajukan penghuni menjadi Operator.
 async function requestRoleChangeAction(formData: FormData) {
   'use server'
-  const currentUserRole = await verifyAdminAccess()
-  const cookieStore = await cookies()
-  const currentUserId = parseInt(cookieStore.get('user_id')?.value || '0', 10)
-  
-  const targetUserId = parseInt(formData.get('userId') as string, 10)
-  const targetRole = formData.get('targetRole') as 'OWNER' | 'OPERATOR' | 'TENANT'
+  const sesi = await wajibPengelola()
 
-  if (!targetUserId || !targetRole || !currentUserId) return
+  const targetUserId = parseInt(formData.get('userId') as string, 10)
+  const targetRole = formData.get('targetRole') as 'OPERATOR' | 'TENANT'
+
+  if (!targetUserId || !['OPERATOR', 'TENANT'].includes(targetRole)) return
+  if (targetUserId === sesi.id) return // tidak ada yang boleh mengubah perannya sendiri
 
   const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } })
   if (!targetUser) return
 
-  if (currentUserRole === 'operator' && targetUser.role === 'OWNER') return 
-
-  await prisma.persetujuanRole.create({
-    data: { userId: targetUserId, targetRole, requestedBy: currentUserId, status: 'PENDING' }
-  })
+  if (sesi.role === 'OWNER') {
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: targetUserId }, data: { role: targetRole } }),
+      prisma.persetujuanRole.updateMany({ where: { userId: targetUserId, status: 'PENDING' }, data: { status: 'REJECTED' } })
+    ])
+  } else {
+    if (targetUser.role !== 'TENANT' || targetRole !== 'OPERATOR') return
+    const sudahAda = await prisma.persetujuanRole.findFirst({ where: { userId: targetUserId, status: 'PENDING' } })
+    if (!sudahAda) {
+      await prisma.persetujuanRole.create({
+        data: { userId: targetUserId, targetRole, requestedBy: sesi.id, status: 'PENDING' }
+      })
+    }
+  }
   revalidatePath('/settings')
 }
 
 async function approveRoleChangeAction(formData: FormData) {
   'use server'
-  const role = await verifyAdminAccess()
-  if (role !== 'owner') throw new Error('Hanya Owner yang bisa menyetujui.')
+  const owner = await wajibOwner()
 
   const requestId = parseInt(formData.get('requestId') as string, 10)
-  const userId = parseInt(formData.get('userId') as string, 10)
-  const targetRole = formData.get('targetRole') as 'OWNER' | 'OPERATOR' | 'TENANT'
+  if (!requestId) return
 
-  if (!requestId || !userId || !targetRole) return
+  // Isi pengajuan diambil dari database, bukan dari isian formulir
+  const pengajuan = await prisma.persetujuanRole.findUnique({ where: { id: requestId } })
+  if (!pengajuan || pengajuan.status !== 'PENDING' || pengajuan.userId === owner.id) return
 
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { role: targetRole } }),
-    prisma.persetujuanRole.update({ where: { id: requestId }, data: { status: 'APPROVED' } })
+    prisma.user.update({ where: { id: pengajuan.userId }, data: { role: pengajuan.targetRole } }),
+    prisma.persetujuanRole.updateMany({ where: { userId: pengajuan.userId, status: 'PENDING' }, data: { status: 'APPROVED' } })
   ])
   revalidatePath('/settings')
 }
 
 async function rejectRoleChangeAction(formData: FormData) {
   'use server'
-  const role = await verifyAdminAccess()
-  if (role !== 'owner') throw new Error('Hanya Owner yang bisa menolak.')
+  await wajibOwner()
 
   const requestId = parseInt(formData.get('requestId') as string, 10)
   if (!requestId) return
-  await prisma.persetujuanRole.update({ where: { id: requestId }, data: { status: 'REJECTED' } })
+
+  const pengajuan = await prisma.persetujuanRole.findUnique({ where: { id: requestId } })
+  if (!pengajuan) return
+
+  // Tolak sekaligus semua pengajuan ganda untuk akun yang sama
+  await prisma.persetujuanRole.updateMany({ where: { userId: pengajuan.userId, status: 'PENDING' }, data: { status: 'REJECTED' } })
   revalidatePath('/settings')
 }
 
@@ -134,7 +148,7 @@ async function deleteUserAction(formData: FormData) {
   'use server'
   const currentUserRole = await verifyAdminAccess()
   const userId = parseInt(formData.get('userId') as string, 10)
-  if (!userId) return
+  if (!userId || userId === (await wajibPengelola()).id) return
 
   try {
     const targetUser = await prisma.user.findUnique({ 
@@ -153,6 +167,8 @@ async function deleteUserAction(formData: FormData) {
           data: { userId: null }
         })
       }
+      // Hapus catatan pengajuan yang pernah dibuat akun ini
+      await tx.persetujuanRole.deleteMany({ where: { requestedBy: userId } })
       // Setelah aman dari constraint, hapus kredensial portalnya
       await tx.user.delete({ where: { id: userId } })
     })
@@ -244,6 +260,12 @@ export default async function SettingPage() {
     orderBy: { createdAt: 'desc' }
   }) : []
 
+  // Satu baris per akun, walaupun ada pengajuan ganda dari sebelumnya
+  const daftarPengajuan = pendingRequests.filter((r, i) => pendingRequests.findIndex(x => x.userId === r.userId) === i)
+
+  const sesi = await ambilSesi()
+  const menunggu = await prisma.persetujuanRole.findMany({ where: { status: 'PENDING' }, select: { userId: true } })
+
   const pendingKtpRequests = await prisma.persetujuanBerkas.findMany({
     where: { status: 'PENDING' },
     include: { penghuni: { include: { kamar: true } } },
@@ -307,13 +329,13 @@ export default async function SettingPage() {
         )}
 
         {/* KOTAK OWNER: PERSETUJUAN ROLE */}
-        {userRole === 'owner' && pendingRequests.length > 0 && (
+        {userRole === 'owner' && daftarPengajuan.length > 0 && (
           <div className="bg-indigo-950/40 border border-indigo-900/50 rounded-xl p-5 shadow-lg">
             <h2 className="text-sm text-indigo-400 font-bold border-b border-indigo-900/50 pb-3 mb-4">
-              🔔 Persetujuan Akses Korporat ({pendingRequests.length} Menunggu)
+              🔔 Persetujuan Akses Korporat ({daftarPengajuan.length} Menunggu)
             </h2>
             <div className="flex flex-col gap-3">
-              {pendingRequests.map(req => (
+              {daftarPengajuan.map(req => (
                 <div key={req.id} className="flex flex-col sm:flex-row justify-between sm:items-center bg-slate-900/50 p-4 rounded-lg gap-4 border border-slate-800/50">
                   <div className="text-sm text-slate-300">
                     Akun <span className="font-bold text-white">{req.user.email}</span> mengajukan role ke <span className="text-sky-400 font-bold">{req.targetRole}</span>
@@ -321,8 +343,6 @@ export default async function SettingPage() {
                   <div className="flex gap-2">
                     <form action={approveRoleChangeAction} className="m-0">
                       <input type="hidden" name="requestId" value={req.id} />
-                      <input type="hidden" name="userId" value={req.userId} />
-                      <input type="hidden" name="targetRole" value={req.targetRole} />
                       <button type="submit" className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">Setujui</button>
                     </form>
                     <form action={rejectRoleChangeAction} className="m-0">
@@ -526,23 +546,24 @@ export default async function SettingPage() {
                       </td>
                       <td className="p-4 text-center">
                         <div className="flex gap-2 justify-center flex-wrap">
-                          {!(userRole === 'operator' && isOwnerTarget) ? (
+                          {u.id === sesi?.id ? (
+                            <span className="text-[10px] text-slate-500 italic px-3 py-1.5">Akun Anda</span>
+                          ) : userRole === 'owner' ? (
                             <>
-                              <form action={requestRoleChangeAction} className="m-0">
-                                <input type="hidden" name="userId" value={u.id} />
-                                <input type="hidden" name="targetRole" value={targetRole} />
-                                <button type="submit" className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all border cursor-pointer ${
-                                  isPrivileged ? 'bg-transparent text-amber-500 border-amber-900/50 hover:bg-amber-900/20' : 'bg-transparent text-sky-400 border-sky-900/50 hover:bg-sky-900/20'
-                                }`}>
-                                  Jadikan {targetRole}
-                                </button>
-                              </form>
-                              {(userRole === 'owner' || u.role === 'TENANT') && (
-                                <DeleteUserForm userId={u.id} actionFn={deleteUserAction} />
+                              <UbahPeranForm userId={u.id} email={u.email} targetRole={targetRole} actionFn={requestRoleChangeAction} />
+                              <DeleteUserForm userId={u.id} actionFn={deleteUserAction} />
+                            </>
+                          ) : u.role === 'TENANT' ? (
+                            <>
+                              {menunggu.some(m => m.userId === u.id) ? (
+                                <span className="text-[10px] text-amber-500 italic px-3 py-1.5">Menunggu persetujuan Owner</span>
+                              ) : (
+                                <UbahPeranForm userId={u.id} email={u.email} targetRole="OPERATOR" ajukan actionFn={requestRoleChangeAction} />
                               )}
+                              <DeleteUserForm userId={u.id} actionFn={deleteUserAction} />
                             </>
                           ) : (
-                            <span className="text-[10px] text-slate-500 italic px-3 py-1.5 bg-slate-900 rounded-lg">Protected Owner</span>
+                            <span className="text-[10px] text-slate-500 italic px-3 py-1.5 bg-slate-900 rounded-lg">{isOwnerTarget ? 'Protected Owner' : 'Diatur oleh Owner'}</span>
                           )}
                         </div>
                       </td>

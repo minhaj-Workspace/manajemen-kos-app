@@ -1,8 +1,9 @@
 import { prisma } from '@/lib/prisma'
-import { wajibOwner } from '@/lib/akses'
+import { wajibOwner, ambilSesi } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { UbahPeranForm } from '@/components/SettingsClientActions'
 import { revalidatePath } from 'next/cache'
 
 // ==========================================
@@ -17,10 +18,10 @@ async function updateRoleAction(formData: FormData) {
   if (!userId || !['TENANT', 'OPERATOR', 'OWNER'].includes(newRole)) return
   if (userId === owner.id) return // Owner tidak bisa menurunkan dirinya sendiri
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { role: newRole }
-  })
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { role: newRole } }),
+    prisma.persetujuanRole.updateMany({ where: { userId, status: 'PENDING' }, data: { status: 'REJECTED' } })
+  ])
 
   revalidatePath('/pengguna')
 }
@@ -36,6 +37,8 @@ export default async function PenggunaPage() {
   if (userRole !== 'OPERATOR' && userRole !== 'OWNER') {
     redirect('/')
   }
+
+  const sesi = await ambilSesi()
 
   // Ambil daftar seluruh user yang terdaftar di sistem
   const daftarUser = await prisma.user.findMany({
@@ -98,32 +101,12 @@ export default async function PenggunaPage() {
                       </span>
                     </td>
                     <td style={{ padding: '15px', textAlign: 'center' }}>
-                      {userRole !== 'OWNER' ? (
+                      {user.id === sesi?.id ? (
+                        <span style={{ color: '#a0aec0', fontSize: '12px' }}>Akun Anda</span>
+                      ) : userRole !== 'OWNER' ? (
                         <span style={{ color: '#a0aec0', fontSize: '12px' }}>Hanya Owner</span>
                       ) : (
-                      <form action={updateRoleAction} style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', margin: 0 }}>
-                        <input type="hidden" name="userId" value={user.id} />
-                        <input 
-                          type="hidden" 
-                          name="newRole" 
-                          value={targetRole} 
-                        />
-                        <button 
-                          type="submit"
-                          style={{
-                            backgroundColor: isOperatorOrOwner ? '#c53030' : '#38a169',
-                            color: '#fff',
-                            border: 'none',
-                            padding: '6px 12px',
-                            borderRadius: '4px',
-                            cursor: 'pointer',
-                            fontSize: '12px',
-                            fontWeight: 'bold'
-                          }}
-                        >
-                          {isOperatorOrOwner ? 'Turunkan jadi TENANT' : 'Jadikan OPERATOR'}
-                        </button>
-                      </form>
+                      <UbahPeranForm userId={user.id} email={user.email} targetRole={targetRole} namaIsian="newRole" actionFn={updateRoleAction} />
                       )}
                     </td>
                   </tr>
