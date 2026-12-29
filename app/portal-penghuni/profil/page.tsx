@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
+import FormKtp from './FormKtp'
 
 // ==========================================
 // SERVER ACTIONS (Enhanced with Error Handling & Validation)
@@ -288,51 +289,23 @@ export default async function ProfilPenghuniPage() {
                     <p style={{ margin: '4px 0 0 0', color: '#94a3b8', fontSize: '11px' }}>Berkas baru Anda sedang menunggu persetujuan dari pengelola/owner kos.</p>
                   </div>
                 ) : (
-                  <form 
-                    action={ajukanPembaruanKtpAction} 
-                    encType="multipart/form-data" 
-                    onSubmit={(e) => {
-                      const form = e.currentTarget;
-                      const input = form.querySelector('input[name="fileKtp"]') as HTMLInputElement;
-                      if (input && input.files && input.files[0]) {
-                        if (input.files[0].size > 2 * 1024 * 1024) {
-                          alert('Ukuran file melebihi batas maksimal 2 MB!');
-                          e.preventDefault();
-                        }
-                      }
-                    }}
-                    style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '14px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}
-                  >
+                  <FormKtp action={ajukanPembaruanKtpAction} style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '14px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <input type="hidden" name="penghuniId" value={penghuni.id} />
                     <p style={{ margin: 0, fontSize: '11px', color: '#cbd5e1' }}>Ingin memperbarui data KTP? Ajukan file baru ke pengelola:</p>
                     <span style={{ fontSize: '10px', color: '#94a3b8' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
                     <input type="file" name="fileKtp" accept="image/jpeg,image/png" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '6px', borderRadius: '6px', fontSize: '11px', border: '1px solid #334155', cursor: 'pointer' }} />
                     <button type="submit" style={{ backgroundColor: '#38bdf8', color: '#090d16', border: 'none', padding: '6px 12px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '11px', alignSelf: 'flex-start' }}>Ajukan Pembaruan KTP</button>
-                  </form>
+                  </FormKtp>
                 )}
               </div>
             ) : (
-              <form 
-                action={ajukanPembaruanKtpAction} 
-                encType="multipart/form-data" 
-                onSubmit={(e) => {
-                  const form = e.currentTarget;
-                  const input = form.querySelector('input[name="fileKtp"]') as HTMLInputElement;
-                  if (input && input.files && input.files[0]) {
-                    if (input.files[0].size > 2 * 1024 * 1024) {
-                      alert('Ukuran file melebihi batas maksimal 2 MB!');
-                      e.preventDefault();
-                    }
-                  }
-                }}
-                style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '10px' }}
-              >
+              <FormKtp action={ajukanPembaruanKtpAction} style={{ backgroundColor: '#090d16', border: '1px dashed #334155', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <input type="hidden" name="penghuniId" value={penghuni.id} />
                 <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1' }}>Unggah foto/scan KTP Anda untuk keperluan validasi hukum sewa:</p>
                 <span style={{ fontSize: '10px', color: '#94a3b8' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
                 <input type="file" name="fileKtp" accept="image/jpeg,image/png" required style={{ backgroundColor: '#1e293b', color: '#fff', padding: '8px', borderRadius: '6px', fontSize: '12px', border: '1px solid #334155', cursor: 'pointer' }} />
                 <button type="submit" style={{ backgroundColor: '#4ade80', color: '#090d16', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px', alignSelf: 'flex-start' }}>Unggah KTP Sekarang</button>
-              </form>
+              </FormKtp>
             )}
           </div>
 
