@@ -11,8 +11,8 @@ export function CatatPengeluaranButton() {
       disabled={pending}
       className={`w-full p-3 rounded-lg font-bold transition-all mt-2 ${
         pending 
-          ? 'bg-sky-900/50 text-sky-300 cursor-not-allowed' 
-          : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-900/20'
+          ? 'bg-teal-50 text-white cursor-not-allowed' 
+          : 'bg-teal-700 hover:bg-teal-800 text-white shadow-lg shadow-gray-900/5'
       }`}
     >
       {pending ? 'Menyimpan Transaksi...' : 'Simpan Transaksi Kas Keluar'}
@@ -26,7 +26,7 @@ export function PrintReportButton() {
     <button 
       onClick={() => window.print()}
       type="button"
-      className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors shadow-lg print:hidden flex items-center gap-2 shrink-0"
+      className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors shadow-lg print:hidden flex items-center gap-2 shrink-0"
     >
       🖨️ Cetak / PDF
     </button>
@@ -58,7 +58,7 @@ function DeleteBtn() {
     <button
       type="submit"
       disabled={pending}
-      className="text-[10px] bg-red-900/40 text-red-400 hover:bg-red-600 hover:text-white px-2 py-1 rounded transition-colors"
+      className="text-[10px] bg-red-50 text-red-700 hover:bg-red-800 hover:text-gray-900 px-2 py-1 rounded transition-colors"
     >
       {pending ? 'Membatalkan...' : 'Void'}
     </button>

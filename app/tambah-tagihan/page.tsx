@@ -50,30 +50,30 @@ export default async function TambahTagihanPage() {
   })
 
   return (
-    <main style={{ padding: '40px', fontFamily: 'sans-serif', maxWidth: '600px', margin: '0 auto', backgroundColor: '#090d16', minHeight: '100vh', color: '#f8fafc', boxSizing: 'border-box' }}>
+    <main style={{ padding: '40px', fontFamily: 'inherit', maxWidth: '600px', margin: '0 auto', backgroundColor: '#f9fafb', minHeight: '100vh', color: '#111827', boxSizing: 'border-box' }}>
       
       {/* Header Halaman */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', borderBottom: '1px solid #1e293b', paddingBottom: '15px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', borderBottom: '1px solid #e5e7eb', paddingBottom: '15px' }}>
         <div>
-          <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: '#38bdf8', fontWeight: 'bold' }}>MANAJEMEN KEUANGAN</span>
-          <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: '4px 0 0 0', color: '#fff' }}>
+          <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: '#0f766e', fontWeight: 'bold' }}>MANAJEMEN KEUANGAN</span>
+          <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: '4px 0 0 0', color: '#111827' }}>
             ➕ Buat Tagihan Baru
           </h1>
         </div>
-        <Link href="/tagihan" style={{ color: '#38bdf8', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold', backgroundColor: '#1e293b', padding: '8px 14px', borderRadius: '6px', border: '1px solid #334155' }}>
+        <Link href="/tagihan" style={{ color: '#0f766e', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold', backgroundColor: '#f2f4f7', padding: '8px 14px', borderRadius: '6px', border: '1px solid #d0d5dd' }}>
           ← Kembali
         </Link>
       </div>
 
-      <form action={simpanTagihanAction} style={{ display: 'grid', gap: '20px', backgroundColor: '#0f172a', padding: '30px', borderRadius: '12px', border: '1px solid #1e293b' }}>
+      <form action={simpanTagihanAction} style={{ display: 'grid', gap: '20px', backgroundColor: '#ffffff', padding: '30px', borderRadius: '12px', border: '1px solid #e5e7eb' }}>
         
         {/* Pilih Kamar */}
         <div style={{ display: 'grid', gap: '8px' }}>
-          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#cbd5e1' }}>Pilih Kamar</label>
+          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#374151' }}>Pilih Kamar</label>
           <select 
             name="kamarId" 
             required 
-            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#090d16', color: '#fff', border: '1px solid #334155', outline: 'none', fontSize: '14px' }}
+            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f9fafb', color: '#111827', border: '1px solid #d0d5dd', outline: 'none', fontSize: '14px' }}
           >
             <option value="">-- Pilih Kamar --</option>
             {daftarKamar.map((kamar) => (
@@ -86,33 +86,33 @@ export default async function TambahTagihanPage() {
 
         {/* Jumlah Tagihan */}
         <div style={{ display: 'grid', gap: '8px' }}>
-          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#cbd5e1' }}>Jumlah Tagihan (Rp)</label>
+          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#374151' }}>Jumlah Tagihan (Rp)</label>
           <input 
             type="number" 
             name="jumlah" 
             placeholder="Contoh: 650000" 
             required 
-            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#090d16', color: '#fff', border: '1px solid #334155', outline: 'none', fontSize: '14px' }}
+            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f9fafb', color: '#111827', border: '1px solid #d0d5dd', outline: 'none', fontSize: '14px' }}
           />
         </div>
 
         {/* Tanggal Jatuh Tempo */}
         <div style={{ display: 'grid', gap: '8px' }}>
-          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#cbd5e1' }}>Tanggal Jatuh Tempo</label>
+          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#374151' }}>Tanggal Jatuh Tempo</label>
           <input 
             type="date" 
             name="jatuhTempo" 
             required 
-            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#090d16', color: '#fff', border: '1px solid #334155', outline: 'none', fontSize: '14px' }}
+            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f9fafb', color: '#111827', border: '1px solid #d0d5dd', outline: 'none', fontSize: '14px' }}
           />
         </div>
 
         {/* Status Awal (Menggunakan Nilai Enum Kapital) */}
         <div style={{ display: 'grid', gap: '8px' }}>
-          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#cbd5e1' }}>Status Pembayaran</label>
+          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#374151' }}>Status Pembayaran</label>
           <select 
             name="status" 
-            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#090d16', color: '#fff', border: '1px solid #334155', outline: 'none', fontSize: '14px' }}
+            style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f9fafb', color: '#111827', border: '1px solid #d0d5dd', outline: 'none', fontSize: '14px' }}
           >
             <option value="BELUM_LUNAS">Belum Lunas</option>
             <option value="LUNAS">Lunas</option>
@@ -122,8 +122,8 @@ export default async function TambahTagihanPage() {
         <button 
           type="submit" 
           style={{ 
-            backgroundColor: '#38bdf8', 
-            color: '#090d16', 
+            backgroundColor: '#0f766e', 
+            color: '#ffffff', 
             padding: '14px', 
             borderRadius: '8px', 
             border: 'none', 

@@ -20,10 +20,10 @@ export function ActionButton({
   text?: string,
   pendingText?: string
 }) {
-  let bg = '#0ea5e9'
-  if (variant === 'danger') bg = '#ef4444'
-  if (variant === 'success') bg = '#22c55e'
-  if (variant === 'warning') bg = '#f59e0b'
+  let bg = '#0f766e'
+  if (variant === 'danger') bg = '#b42318'
+  if (variant === 'success') bg = '#067647'
+  if (variant === 'warning') bg = '#b54708'
 
   return (
     <button 
@@ -31,7 +31,7 @@ export function ActionButton({
       onClick={onClick}
       style={{
         backgroundColor: bg,
-        color: '#fff',
+        color: '#ffffff',
         border: 'none',
         padding: '8px 14px',
         borderRadius: '6px',

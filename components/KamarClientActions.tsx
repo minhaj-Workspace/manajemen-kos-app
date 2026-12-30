@@ -11,8 +11,8 @@ export function AddKamarButton() {
       disabled={pending}
       className={`w-full p-3 rounded-lg font-bold transition-all ${
         pending 
-          ? 'bg-emerald-800/50 text-emerald-200 cursor-not-allowed' 
-          : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/20'
+          ? 'bg-emerald-50 text-white cursor-not-allowed' 
+          : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-lg shadow-gray-900/5'
       }`}
     >
       {pending ? 'Merekam Data...' : 'Simpan Kamar Baru'}
@@ -45,8 +45,8 @@ function DeleteBtn() {
       disabled={pending}
       className={`px-3 py-2 rounded flex-1 md:flex-none text-xs font-bold transition-all text-center ${
         pending 
-          ? 'bg-red-900/30 text-red-500/50 cursor-not-allowed' 
-          : 'bg-red-900/80 text-red-200 hover:bg-red-700'
+          ? 'bg-red-50 text-red-700 cursor-not-allowed' 
+          : 'bg-red-50 text-red-800 hover:bg-red-800'
       }`}
     >
       {pending ? 'Menghapus...' : 'Hapus'}

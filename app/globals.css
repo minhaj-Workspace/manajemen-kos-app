@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
+/* ===== Gaya dasar (langkah 4.1) ===== */
+@theme inline {
+  --font-sans: var(--font-kos), system-ui, sans-serif;
+}
+
 :root {
-  --background: #090d16;
-  --foreground: #f8fafc;
+  --background: #f6f7f9;
+  --foreground: #111827;
+  color-scheme: light;
 }
 
 /* Biarkan html dan body mengalir normal agar halaman Operator bisa di-scroll bebas */
@@ -11,12 +17,44 @@ html, body {
   padding: 0;
   background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-kos), system-ui, sans-serif;
   box-sizing: border-box;
 }
 
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+.titik-menu {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+/* ===== Efek gerak ringan ===== */
+button, a, input, select, textarea {
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+    box-shadow 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+}
+
+button:not(:disabled):hover {
+  filter: brightness(0.96);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
 }
 
 /* Efek Fade-In Halus saat halaman/konten berganti */
@@ -32,5 +70,13 @@ html, body {
 }
 
 main {
-  animation: fadeIn 0.3s ease-in-out forwards;
+  animation: fadeIn 0.25s ease-out backwards;
+}
+
+/* Hormati pengaturan "kurangi gerakan" di perangkat pengguna */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

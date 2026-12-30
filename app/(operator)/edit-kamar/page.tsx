@@ -94,17 +94,17 @@ export default async function DaftarKamarPage() {
   })
 
   return (
-    <main className="p-4 md:p-8 min-h-screen bg-slate-950 font-sans text-slate-100">
+    <main className="p-4 md:p-8 min-h-screen bg-gray-50 text-gray-900">
       
       {/* Header */}
-      <div className="border-b border-slate-800 pb-5 mb-6">
-        <span className="text-xs uppercase tracking-widest text-emerald-400 font-bold">
+      <div className="border-b border-gray-200 pb-5 mb-6">
+        <span className="text-xs uppercase tracking-widest text-emerald-700 font-bold">
           Manajemen Operasional
         </span>
-        <h1 className="text-2xl font-bold text-white mt-1 mb-1 flex items-center gap-2">
-          <span className="text-yellow-500">🚪</span> Daftar & Pengaturan Kamar
+        <h1 className="text-2xl font-bold text-gray-900 mt-1 mb-1 flex items-center gap-2">
+          <span className="text-amber-800">🚪</span> Daftar & Pengaturan Kamar
         </h1>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-gray-600">
           Kelola status unit kamar, fasilitas, dan harga sewa fleksibel secara real-time.
         </p>
       </div>
@@ -112,8 +112,8 @@ export default async function DaftarKamarPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         
         {/* Kolom Kiri: Daftar Kamar */}
-        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 md:p-6 shadow-xl">
-          <h2 className="text-lg font-bold text-white mb-4 pb-3 border-b border-slate-800">
+        <div className="lg:col-span-2 bg-white border border-gray-200 rounded-xl p-4 md:p-6 shadow-xl">
+          <h2 className="text-lg font-bold text-gray-900 mb-4 pb-3 border-b border-gray-200">
             📋 Daftar Unit Kamar
           </h2>
 
@@ -129,45 +129,45 @@ export default async function DaftarKamarPage() {
               return (
                 <div 
                   key={kamar.id} 
-                  className="flex flex-col md:flex-row justify-between p-4 bg-slate-950/50 border border-slate-800 rounded-lg gap-4 md:items-center hover:border-slate-700 transition-colors"
+                  className="flex flex-col md:flex-row justify-between p-4 bg-gray-50 border border-gray-200 rounded-lg gap-4 md:items-center hover:border-gray-300 transition-colors"
                 >
                   {/* Info Kamar */}
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-bold text-lg text-white">Kamar {kamar.nomorKamar}</h3>
+                      <h3 className="font-bold text-lg text-gray-900">Kamar {kamar.nomorKamar}</h3>
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                        isTerisi ? 'bg-blue-900/30 text-blue-400 border border-blue-800/50' : 'bg-emerald-900/30 text-emerald-400 border border-emerald-800/50'
+                        isTerisi ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       }`}>
                         {kamar.status}
                       </span>
                     </div>
                     
-                    <p className="text-sm text-slate-400 mb-2">
+                    <p className="text-sm text-gray-600 mb-2">
                       {kamar.tipe} 
                     </p>
 
                     {/* Tampilan Grid Fleksibel: Dasar, Tertib, Harian */}
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                      <div className="bg-slate-950 border border-slate-800 p-2 rounded">
-                        <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-0.5">Bulan 1 (Dasar)</p>
-                        <p className="text-sm text-white font-medium">Rp {hargaNormal.toLocaleString('id-ID')}</p>
+                      <div className="bg-gray-50 border border-gray-200 p-2 rounded">
+                        <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-0.5">Bulan 1 (Dasar)</p>
+                        <p className="text-sm text-gray-900 font-medium">Rp {hargaNormal.toLocaleString('id-ID')}</p>
                       </div>
-                      <div className="bg-slate-950 border border-slate-800 p-2 rounded">
-                        <p className="text-[10px] text-emerald-500/80 uppercase tracking-wider mb-0.5">Bulan 2+ (Tertib)</p>
-                        <p className="text-sm text-emerald-400 font-medium">Rp {hargaTertib.toLocaleString('id-ID')}</p>
+                      <div className="bg-gray-50 border border-gray-200 p-2 rounded">
+                        <p className="text-[10px] text-emerald-700 uppercase tracking-wider mb-0.5">Bulan 2+ (Tertib)</p>
+                        <p className="text-sm text-emerald-700 font-medium">Rp {hargaTertib.toLocaleString('id-ID')}</p>
                       </div>
-                      <div className="bg-slate-950 border border-slate-800 p-2 rounded col-span-2 md:col-span-1">
-                        <p className="text-[10px] text-yellow-500/80 uppercase tracking-wider mb-0.5">Opsi Harian</p>
-                        <p className="text-sm text-yellow-500 font-medium">{hargaHarian > 0 ? `Rp ${hargaHarian.toLocaleString('id-ID')}` : 'Tidak Aktif'}</p>
+                      <div className="bg-gray-50 border border-gray-200 p-2 rounded col-span-2 md:col-span-1">
+                        <p className="text-[10px] text-amber-800 uppercase tracking-wider mb-0.5">Opsi Harian</p>
+                        <p className="text-sm text-amber-800 font-medium">{hargaHarian > 0 ? `Rp ${hargaHarian.toLocaleString('id-ID')}` : 'Tidak Aktif'}</p>
                       </div>
                     </div>
                   </div>
 
                   {/* Tombol Aksi */}
-                  <div className="flex flex-row md:flex-col items-center justify-end gap-2 w-full md:w-auto mt-2 md:mt-0 pt-3 md:pt-0 border-t border-slate-800 md:border-none">
+                  <div className="flex flex-row md:flex-col items-center justify-end gap-2 w-full md:w-auto mt-2 md:mt-0 pt-3 md:pt-0 border-t border-gray-200 md:border-none">
                     <Link 
                       href={`/edit-kamar/${kamar.id}`}
-                      className="w-full text-center bg-blue-600/80 hover:bg-blue-500 text-white px-4 py-2 rounded text-xs font-bold transition-all shadow-lg shadow-blue-900/20"
+                      className="w-full text-center bg-teal-700/80 hover:bg-teal-800 text-white px-4 py-2 rounded text-xs font-bold transition-all shadow-lg shadow-gray-900/5"
                     >
                       Edit
                     </Link>
@@ -178,7 +178,7 @@ export default async function DaftarKamarPage() {
             })}
 
             {daftarKamar.length === 0 && (
-              <div className="text-center p-8 text-slate-500 border border-dashed border-slate-700 rounded-lg">
+              <div className="text-center p-8 text-gray-600 border border-dashed border-gray-300 rounded-lg">
                 Belum ada data kamar terdaftar di sistem.
               </div>
             )}
@@ -186,61 +186,61 @@ export default async function DaftarKamarPage() {
         </div>
 
         {/* Kolom Kanan: Form Tambah Kamar */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 md:p-6 shadow-xl sticky top-6">
-          <h2 className="text-lg font-bold text-white mb-4 pb-3 border-b border-slate-800">
+        <div className="bg-white border border-gray-200 rounded-xl p-4 md:p-6 shadow-xl sticky top-6">
+          <h2 className="text-lg font-bold text-gray-900 mb-4 pb-3 border-b border-gray-200">
             ➕ Tambah Unit Baru
           </h2>
           
           <form action={tambahKamarAction} className="flex flex-col gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-400 mb-2">Nomor Kamar</label>
+              <label className="block text-xs font-bold text-gray-600 mb-2">Nomor Kamar</label>
               <input 
                 type="text" 
                 name="nomorKamar" 
                 required 
                 placeholder="Contoh: 101" 
-                className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
+                className="w-full p-3 bg-gray-50 border border-gray-300 text-gray-900 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
               />
             </div>
             
             <div>
-              <label className="block text-xs font-bold text-slate-400 mb-2">Tipe / Fasilitas</label>
+              <label className="block text-xs font-bold text-gray-600 mb-2">Tipe / Fasilitas</label>
               <input 
                 type="text" 
                 name="tipe" 
                 placeholder="Contoh: AC / Deluxe" 
-                className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
+                className="w-full p-3 bg-gray-50 border border-gray-300 text-gray-900 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
               />
             </div>
             
-            <div className="border-t border-slate-800 pt-3">
-              <label className="block text-xs font-bold text-slate-400 mb-2">Harga Dasar (Bulan 1)</label>
+            <div className="border-t border-gray-200 pt-3">
+              <label className="block text-xs font-bold text-gray-600 mb-2">Harga Dasar (Bulan 1)</label>
               <input 
                 type="text" 
                 name="harga" 
                 required 
                 placeholder="Contoh: 600.000" 
-                className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
+                className="w-full p-3 bg-gray-50 border border-gray-300 text-gray-900 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-400 mb-2">Tarif Penghuni Tertib (Bulan 2+)</label>
+              <label className="block text-xs font-bold text-gray-600 mb-2">Tarif Penghuni Tertib (Bulan 2+)</label>
               <input 
                 type="text" 
                 name="hargaTertib" 
                 placeholder="Contoh: 550.000" 
-                className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
+                className="w-full p-3 bg-gray-50 border border-gray-300 text-gray-900 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-400 mb-2">Tarif Sewa Harian (Opsional)</label>
+              <label className="block text-xs font-bold text-gray-600 mb-2">Tarif Sewa Harian (Opsional)</label>
               <input 
                 type="text" 
                 name="hargaHarian" 
                 placeholder="Contoh: 50.000 (Kosongkan jika tidak aktif)" 
-                className="w-full p-3 bg-slate-950 border border-slate-700 text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" 
+                className="w-full p-3 bg-gray-50 border border-gray-300 text-gray-900 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
               />
             </div>
             

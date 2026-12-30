@@ -34,16 +34,16 @@ export function FormUnggahBukti({ invoiceId }: { invoiceId: number }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ backgroundColor: '#090d16', padding: '14px', borderRadius: '8px', border: '1px solid #1e293b', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1', fontWeight: 'bold' }}>Unggah Bukti Transfer Pembayaran:</p>
+    <form onSubmit={handleSubmit} style={{ backgroundColor: '#f9fafb', padding: '14px', borderRadius: '8px', border: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <p style={{ margin: 0, fontSize: '12px', color: '#374151', fontWeight: 'bold' }}>Unggah Bukti Transfer Pembayaran:</p>
       
       {errorMsg && (
-        <div style={{ backgroundColor: 'rgba(248, 113, 113, 0.1)', color: '#f87171', padding: '8px 12px', borderRadius: '6px', fontSize: '11px', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
+        <div style={{ backgroundColor: 'rgba(248, 113, 113, 0.1)', color: '#b42318', padding: '8px 12px', borderRadius: '6px', fontSize: '11px', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
           {errorMsg}
         </div>
       )}
 
-      <span style={{ fontSize: '10px', color: '#94a3b8' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
+      <span style={{ fontSize: '10px', color: '#4b5563' }}>* Format gambar (JPG/PNG), Maksimal ukuran 2 MB.</span>
       <input type="hidden" name="invoiceId" value={invoiceId} />
       
       <input 
@@ -52,13 +52,13 @@ export function FormUnggahBukti({ invoiceId }: { invoiceId: number }) {
         accept="image/jpeg, image/png, image/jpg" 
         required 
         disabled={isSubmitting}
-        style={{ backgroundColor: '#1e293b', color: '#fff', padding: '6px', borderRadius: '6px', fontSize: '12px', border: '1px solid #334155', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.6 : 1 }} 
+        style={{ backgroundColor: '#f2f4f7', color: '#111827', padding: '6px', borderRadius: '6px', fontSize: '12px', border: '1px solid #d0d5dd', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.6 : 1 }} 
       />
       
       <button 
         type="submit" 
         disabled={isSubmitting}
-        style={{ backgroundColor: isSubmitting ? '#475569' : '#0ea5e9', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: 'bold', cursor: isSubmitting ? 'not-allowed' : 'pointer', fontSize: '12px', alignSelf: 'flex-start', transition: '0.2s' }}
+        style={{ backgroundColor: isSubmitting ? '#e4e7ec' : '#0f766e', color: '#ffffff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: 'bold', cursor: isSubmitting ? 'not-allowed' : 'pointer', fontSize: '12px', alignSelf: 'flex-start', transition: '0.2s' }}
       >
         {isSubmitting ? '📤 Mengunggah Bukti...' : '📤 Kirim Bukti Bayar'}
       </button>

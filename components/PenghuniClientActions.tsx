@@ -9,8 +9,8 @@ export function SubmitPenghuniBtn() {
       disabled={pending}
       className={`w-full mt-2 p-3 rounded-lg font-bold text-sm transition-all shadow-lg ${
         pending 
-          ? 'bg-emerald-900/50 text-emerald-500/50 cursor-not-allowed' 
-          : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/20'
+          ? 'bg-emerald-50 text-white cursor-not-allowed' 
+          : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-gray-900/5'
       }`}
     >
       {pending ? 'Memproses Pendaftaran...' : 'Simpan & Daftarkan Penghuni'}
@@ -44,8 +44,8 @@ function CheckoutBtn() {
       disabled={pending}
       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
         pending 
-          ? 'bg-red-900/20 text-red-500/50 border-red-900/30 cursor-not-allowed' 
-          : 'bg-transparent text-red-400 border-red-900/50 hover:bg-red-900/20'
+          ? 'bg-red-50 text-red-700 border-red-200 cursor-not-allowed' 
+          : 'bg-transparent text-red-700 border-red-200 hover:bg-red-100'
       }`}
     >
       {pending ? 'Memproses...' : 'Check-out'}

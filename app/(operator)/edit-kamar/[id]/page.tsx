@@ -84,7 +84,7 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
   if (isNaN(id)) {
     return (
       <main className="p-4 max-w-lg mx-auto mt-10">
-        <div className="bg-red-900/50 border border-red-500 text-red-200 p-4 rounded-lg text-center">
+        <div className="bg-red-50 border border-red-600 text-red-800 p-4 rounded-lg text-center">
           Kesalahan URL: ID Kamar tidak valid.
         </div>
       </main>
@@ -98,7 +98,7 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
   } catch (error) {
     return (
       <main className="p-4 max-w-lg mx-auto mt-10">
-        <div className="bg-red-900/50 border border-red-500 text-red-200 p-4 rounded-lg text-center">
+        <div className="bg-red-50 border border-red-600 text-red-800 p-4 rounded-lg text-center">
           Gagal terhubung ke database. Coba lagi nanti.
         </div>
       </main>
@@ -108,7 +108,7 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
   if (!kamar) {
     return (
       <main className="p-4 max-w-lg mx-auto mt-10">
-        <div className="bg-yellow-900/50 border border-yellow-500 text-yellow-200 p-4 rounded-lg text-center">
+        <div className="bg-amber-50 border border-amber-600 text-amber-800 p-4 rounded-lg text-center">
           Data kamar tidak ditemukan.
         </div>
       </main>
@@ -116,13 +116,13 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
   }
 
   return (
-    <main className="p-4 md:p-8 max-w-2xl mx-auto font-sans text-gray-100">
+    <main className="p-4 md:p-8 max-w-2xl mx-auto text-gray-900">
       
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
         <h1 className="text-2xl font-bold m-0">✏️ Edit Data Kamar</h1>
         <Link 
           href="/edit-kamar" 
-          className="text-blue-400 hover:text-blue-300 transition-colors text-sm font-medium"
+          className="text-teal-700 hover:text-teal-700 transition-colors text-sm font-medium"
         >
           &larr; Kembali ke Manajemen
         </Link>
@@ -130,70 +130,70 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
 
       <form 
         action={editKamarAction} 
-        className="grid gap-5 bg-gray-800 p-5 md:p-8 rounded-xl border border-gray-700 shadow-2xl"
+        className="grid gap-5 bg-gray-100 p-5 md:p-8 rounded-xl border border-gray-300 shadow-2xl"
       >
         <input type="hidden" name="id" value={kamar.id} />
 
         <div>
-          <label className="block mb-2 font-semibold text-sm text-gray-400">Nomor Kamar</label>
+          <label className="block mb-2 font-semibold text-sm text-gray-600">Nomor Kamar</label>
           <input 
             type="text" 
             name="nomorKamar" 
             required 
             defaultValue={kamar.nomorKamar}
-            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all"
           />
         </div>
 
         <div>
-          <label className="block mb-2 font-semibold text-sm text-gray-400">Tipe Kamar</label>
+          <label className="block mb-2 font-semibold text-sm text-gray-600">Tipe Kamar</label>
           <input 
             type="text" 
             name="tipe" 
             required 
             defaultValue={kamar.tipe}
-            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all"
           />
         </div>
 
         {/* INPUT HARGA DIUBAH KE TEXT (Agar memunculkan pre-fill dengan titik angka yg rapi) */}
-        <div className="pt-2 border-t border-gray-700">
-          <label className="block mb-2 font-semibold text-sm text-gray-400">Harga Dasar (Bulan 1)</label>
+        <div className="pt-2 border-t border-gray-300">
+          <label className="block mb-2 font-semibold text-sm text-gray-600">Harga Dasar (Bulan 1)</label>
           <input 
             type="text" 
             name="harga" 
             required 
             defaultValue={kamar.harga ? kamar.harga.toLocaleString('id-ID') : ''}
-            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all"
           />
         </div>
 
         <div>
-          <label className="block mb-2 font-semibold text-sm text-gray-400">Tarif Penghuni Tertib (Bulan 2+)</label>
+          <label className="block mb-2 font-semibold text-sm text-gray-600">Tarif Penghuni Tertib (Bulan 2+)</label>
           <input 
             type="text" 
             name="hargaTertib" 
             defaultValue={kamar.hargaTertib ? kamar.hargaTertib.toLocaleString('id-ID') : ''}
-            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all"
           />
         </div>
 
         <div>
-          <label className="block mb-2 font-semibold text-sm text-gray-400">Tarif Sewa Harian (Opsional)</label>
+          <label className="block mb-2 font-semibold text-sm text-gray-600">Tarif Sewa Harian (Opsional)</label>
           <input 
             type="text" 
             name="hargaHarian" 
             defaultValue={kamar.hargaHarian ? kamar.hargaHarian.toLocaleString('id-ID') : ''}
-            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all"
           />
         </div>
 
-        <div className="pt-2 border-t border-gray-700">
-          <label className="block mb-2 font-semibold text-sm text-gray-400">Status</label>
+        <div className="pt-2 border-t border-gray-300">
+          <label className="block mb-2 font-semibold text-sm text-gray-600">Status</label>
           <select 
             name="status" 
             defaultValue={kamar.status}
-            className="w-full p-3 rounded-lg border border-gray-600 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all appearance-none"
+            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all appearance-none"
           >
             <option value="TERSEDIA">Tersedia</option>
             <option value="BOOKING">Booking</option>

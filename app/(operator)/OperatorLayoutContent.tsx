@@ -62,9 +62,9 @@ export default function OperatorLayoutContent({
       display: 'flex',
       alignItems: 'center',
       gap: '12px',
-      backgroundColor: isActive ? '#1e293b' : 'transparent',
-      color: isActive ? '#fff' : '#94a3b8',
-      border: `1px solid ${isActive ? '#334155' : 'transparent'}`,
+      backgroundColor: isActive ? '#e6f4f1' : 'transparent',
+      color: isActive ? '#0b5f58' : '#4b5563',
+      border: `1px solid ${isActive ? '#e6f4f1' : 'transparent'}`,
       transition: 'all 0.2s ease-in-out',
     }
   }
@@ -85,7 +85,7 @@ export default function OperatorLayoutContent({
   const inisialNama = initialName ? initialName.charAt(0).toUpperCase() : 'M'
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#04060b', color: '#f1f5f9', fontFamily: 'sans-serif', position: 'relative', overflowX: 'hidden' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f6f7f9', color: '#111827', fontFamily: 'inherit', position: 'relative', overflowX: 'hidden' }}>
       
       {/* CSS RESPONSIF UNTUK MEDIA QUERIES (TABLET & MOBILE) */}
       <style jsx global>{`
@@ -123,7 +123,7 @@ export default function OperatorLayoutContent({
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            backgroundColor: 'rgba(16,24,40,0.45)',
             backdropFilter: 'blur(2px)',
             zIndex: 40,
             transition: 'opacity 0.3s ease',
@@ -136,8 +136,8 @@ export default function OperatorLayoutContent({
         className={`desktop-sidebar ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
         style={{ 
           width: '260px', 
-          backgroundColor: '#090d16', 
-          borderRight: '1px solid #1e293b', 
+          backgroundColor: '#f9fafb', 
+          borderRight: '1px solid #e5e7eb', 
           display: 'flex', 
           flexDirection: 'column', 
           position: 'fixed', 
@@ -148,14 +148,14 @@ export default function OperatorLayoutContent({
           transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
         }}
       >
-        <div style={{ padding: '28px 24px', borderBottom: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            ✦ Kos-App <span style={{ fontSize: '10px', backgroundColor: '#38bdf8', color: '#090d16', padding: '3px 6px', borderRadius: '4px', fontWeight: '800' }}>PRO</span>
+        <div style={{ padding: '28px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#111827', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            ✦ Kos-App <span style={{ fontSize: '10px', backgroundColor: '#0f766e', color: '#ffffff', padding: '3px 6px', borderRadius: '4px', fontWeight: '800' }}>PRO</span>
           </h2>
           {/* Tombol Close khusus tampilan Mobile/Tablet */}
           <button 
             onClick={() => setIsMobileSidebarOpen(false)}
-            style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '18px', cursor: 'pointer', padding: '4px' }}
+            style={{ background: 'none', border: 'none', color: '#4b5563', fontSize: '18px', cursor: 'pointer', padding: '4px' }}
             className="lg:hidden"
             aria-label="Tutup Menu"
           >
@@ -165,17 +165,17 @@ export default function OperatorLayoutContent({
 
         {/* DAFTAR MENU NAVIGASI */}
         <nav style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: '6px', flex: 1, overflowY: 'auto' }}>
-          <Link href="/dashboard-operator" style={getMenuStyle('/dashboard-operator')}>⊞ Dashboard</Link>
-          <Link href="/penghuni" style={getMenuStyle('/penghuni')}>👥 Kelola Penghuni</Link>
-          <Link href="/edit-kamar" style={getMenuStyle('/edit-kamar')}>🚪 Manajemen Kamar</Link>
-          <Link href="/tagihan" style={getMenuStyle('/tagihan')}>💳 Tagihan & Invoice</Link>
-          <Link href="/verifikasi" style={getMenuStyle('/verifikasi')}>🛡️ Verifikasi Bayar</Link>
-          <Link href="/laporan-keuangan" style={getMenuStyle('/laporan-keuangan')}>📊 Laporan Keuangan</Link>
-          <Link href="/maintenance" style={getMenuStyle('/maintenance')}>🛠️ Maintenance</Link>
+          <Link href="/dashboard-operator" style={getMenuStyle('/dashboard-operator')}><span className="titik-menu" />Dashboard</Link>
+          <Link href="/penghuni" style={getMenuStyle('/penghuni')}><span className="titik-menu" />Kelola Penghuni</Link>
+          <Link href="/edit-kamar" style={getMenuStyle('/edit-kamar')}><span className="titik-menu" />Manajemen Kamar</Link>
+          <Link href="/tagihan" style={getMenuStyle('/tagihan')}><span className="titik-menu" />Tagihan & Invoice</Link>
+          <Link href="/verifikasi" style={getMenuStyle('/verifikasi')}><span className="titik-menu" />Verifikasi Bayar</Link>
+          <Link href="/laporan-keuangan" style={getMenuStyle('/laporan-keuangan')}><span className="titik-menu" />Laporan Keuangan</Link>
+          <Link href="/maintenance" style={getMenuStyle('/maintenance')}><span className="titik-menu" />Maintenance</Link>
         </nav>
 
         {/* PROFIL & POPUP DROPDOWN */}
-        <div ref={menuRef} style={{ padding: '16px', borderTop: '1px solid #1e293b', position: 'relative' }}>
+        <div ref={menuRef} style={{ padding: '16px', borderTop: '1px solid #e5e7eb', position: 'relative' }}>
           
           {isMenuOpen && (
             <div style={{
@@ -183,10 +183,10 @@ export default function OperatorLayoutContent({
               bottom: '70px',
               left: '16px',
               right: '16px',
-              backgroundColor: '#0f172a',
-              border: '1px solid #334155',
+              backgroundColor: '#ffffff',
+              border: '1px solid #d0d5dd',
               borderRadius: '10px',
-              boxShadow: '0 10px 25px rgba(0,0,0,0.6)',
+              boxShadow: '0 10px 25px rgba(16,24,40,0.12)',
               padding: '8px',
               display: 'flex',
               flexDirection: 'column',
@@ -194,28 +194,28 @@ export default function OperatorLayoutContent({
               zIndex: 100,
               animation: 'fadeIn 0.15s ease-out'
             }}>
-              <div style={{ padding: '10px 12px', borderBottom: '1px solid #1e293b', marginBottom: '4px' }}>
-                <p style={{ margin: '0 0 2px 0', fontSize: '13px', fontWeight: 'bold', color: '#fff' }}>{initialName}</p>
-                <p style={{ margin: 0, fontSize: '11px', color: '#38bdf8', fontWeight: '600' }}>{initialRole}</p>
+              <div style={{ padding: '10px 12px', borderBottom: '1px solid #e5e7eb', marginBottom: '4px' }}>
+                <p style={{ margin: '0 0 2px 0', fontSize: '13px', fontWeight: 'bold', color: '#111827' }}>{initialName}</p>
+                <p style={{ margin: 0, fontSize: '11px', color: '#0f766e', fontWeight: '600' }}>{initialRole}</p>
               </div>
 
               <Link 
                 href="/settings" 
                 onClick={() => setIsMenuOpen(false)}
-                style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', color: '#cbd5e1', textDecoration: 'none', fontSize: '13px', transition: 'background 0.2s' }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1e293b'}
+                style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', color: '#374151', textDecoration: 'none', fontSize: '13px', transition: 'background 0.2s' }}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f2f4f7'}
                 onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
               >
                 <span>⚙️</span> Pengaturan Sistem
               </Link>
 
-              <div style={{ height: '1px', backgroundColor: '#1e293b', margin: '4px 0' }}></div>
+              <div style={{ height: '1px', backgroundColor: '#f2f4f7', margin: '4px 0' }}></div>
 
               <form action="/api/logout" method="POST">
                 <button 
                   type="submit" 
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', background: 'none', border: 'none', color: '#f87171', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontWeight: 'bold', transition: 'background 0.2s' }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1e293b'}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '6px', background: 'none', border: 'none', color: '#b42318', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontWeight: 'bold', transition: 'background 0.2s' }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f2f4f7'}
                   onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                 >
                   <span>⎋</span> Keluar Sesi
@@ -231,25 +231,25 @@ export default function OperatorLayoutContent({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: isMenuOpen ? '#1e293b' : '#0f172a',
-              border: '1px solid #1e293b',
+              backgroundColor: isMenuOpen ? '#f2f4f7' : '#ffffff',
+              border: '1px solid #e5e7eb',
               padding: '10px 12px',
               borderRadius: '8px',
               cursor: 'pointer',
-              color: '#fff',
+              color: '#111827',
               transition: 'all 0.2s'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#0ea5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '13px', color: '#090d16', flexShrink: 0 }}>
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#0f766e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '13px', color: '#ffffff', flexShrink: 0 }}>
                 {inisialNama}
               </div>
               <div style={{ textAlign: 'left', overflow: 'hidden' }}>
                 <p style={{ margin: 0, fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{initialName}</p>
-                <p style={{ margin: 0, fontSize: '10px', color: '#94a3b8' }}>{initialRole}</p>
+                <p style={{ margin: 0, fontSize: '10px', color: '#4b5563' }}>{initialRole}</p>
               </div>
             </div>
-            <span style={{ fontSize: '12px', color: '#94a3b8', transform: isMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>▼</span>
+            <span style={{ fontSize: '12px', color: '#4b5563', transform: isMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>▼</span>
           </button>
 
         </div>
@@ -258,11 +258,11 @@ export default function OperatorLayoutContent({
       {/* AREA KONTEN UTAMA */}
       <div 
         className="main-content-wrapper"
-        style={{ marginLeft: '260px', flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#04060b', width: 'calc(100% - 260px)', boxSizing: 'border-box' }}
+        style={{ marginLeft: '260px', flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#f6f7f9', width: 'calc(100% - 260px)', boxSizing: 'border-box' }}
       >
         
         {/* HEADER ATAS DENGAN HAMBURGER MENU KHUSUS MOBILE & TABLET */}
-        <header style={{ height: '70px', borderBottom: '1px solid #1e293b', backgroundColor: '#090d16', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 20px', position: 'sticky', top: 0, zIndex: 30, boxSizing: 'border-box' }}>
+        <header style={{ height: '70px', borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 20px', position: 'sticky', top: 0, zIndex: 30, boxSizing: 'border-box' }}>
           
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, maxWidth: '400px' }}>
             {/* Tombol Hamburger Menu untuk Tablet & HP */}
@@ -270,10 +270,10 @@ export default function OperatorLayoutContent({
               onClick={() => setIsMobileSidebarOpen(true)}
               className="mobile-top-bar"
               style={{
-                background: '#1e293b',
-                border: '1px solid #334155',
+                background: '#f2f4f7',
+                border: '1px solid #d0d5dd',
                 borderRadius: '8px',
-                color: '#fff',
+                color: '#111827',
                 padding: '8px 12px',
                 cursor: 'pointer',
                 alignItems: 'center',
@@ -288,21 +288,21 @@ export default function OperatorLayoutContent({
             </button>
 
             {/* Kolom Pencarian */}
-            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '8px', padding: '6px 12px', width: '100%', gap: '8px', boxSizing: 'border-box' }}>
-              <span style={{ color: '#64748b', fontSize: '14px' }}>🔍</span>
+            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '6px 12px', width: '100%', gap: '8px', boxSizing: 'border-box' }}>
+              <span style={{ color: '#4b5563', fontSize: '14px' }}>🔍</span>
               <input 
                 type="text" 
                 placeholder={isSearching ? "Mencari..." : "Cari data penghuni..."} 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: '13px', outline: 'none', width: '100%' }}
+                style={{ background: 'transparent', border: 'none', color: '#111827', fontSize: '13px', outline: 'none', width: '100%' }}
               />
             </form>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '10px' }}>
-            <div style={{ width: '8px', height: '8px', backgroundColor: '#4ade80', borderRadius: '50%', boxShadow: '0 0 6px rgba(74, 222, 128, 0.6)' }}></div>
-            <span style={{ fontSize: '12px', color: '#94a3b8', fontWeight: '500' }}>{initialRole}</span>
+            <div style={{ width: '8px', height: '8px', backgroundColor: '#067647', borderRadius: '50%', boxShadow: '0 0 6px rgba(74, 222, 128, 0.6)' }}></div>
+            <span style={{ fontSize: '12px', color: '#4b5563', fontWeight: '500' }}>{initialRole}</span>
           </div>
         </header>
 

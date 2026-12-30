@@ -148,22 +148,22 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
 
   return (
     // PERBAIKAN: Menambahkan print:bg-white dan print:text-black agar bersih saat diprint
-    <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-slate-950 font-sans text-slate-100 flex flex-col gap-8 print:bg-white print:text-black print:p-0">
+    <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-gray-50 text-gray-900 flex flex-col gap-8 print:bg-white print:text-black print:p-0">
       
       {/* Header Halaman & Search */}
-      <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-slate-800 print:border-gray-300 pb-5 gap-4">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-gray-200 print:border-gray-300 pb-5 gap-4">
         <div>
-          <span className="text-xs uppercase tracking-widest text-sky-400 font-bold print:text-gray-500">
+          <span className="text-xs uppercase tracking-widest text-teal-700 font-bold print:text-gray-500">
             Financial Management & Cashflow Guard
           </span>
-          <h1 className="text-2xl md:text-3xl font-bold text-white mt-1 mb-2 print:text-black">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mt-1 mb-2 print:text-black">
             📊 Laporan Keuangan & Proteksi Kas
           </h1>
-          <p className="text-sm text-slate-400 print:hidden">
+          <p className="text-sm text-gray-600 print:hidden">
             {keyword ? `Hasil pencarian untuk: "${keyword}"` : 'Kelola kas masuk, catat penarikan prive owner, dan pantau batas aman arus kas.'}
           </p>
           {/* Teks khusus print */}
-          <p className="text-sm text-gray-500 hidden print:block mt-2">
+          <p className="text-sm text-gray-600 hidden print:block mt-2">
             Dicetak pada: {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
         </div>
@@ -178,15 +178,15 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
               name="search" 
               defaultValue={keyword} 
               placeholder="Cari kamar, nama..." 
-              className="bg-slate-900 border border-slate-800 text-white px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none w-full md:w-48"
+              className="bg-white border border-gray-200 text-gray-900 px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-teal-600 outline-none w-full md:w-48"
             />
-            <button type="submit" className="bg-sky-500 hover:bg-sky-400 text-slate-950 px-4 py-2 rounded-lg text-sm font-bold transition-colors shrink-0">
+            <button type="submit" className="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors shrink-0">
               Cari
             </button>
           </form>
 
           {keyword && (
-            <Link href="/laporan-keuangan" className="bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 px-4 py-2 rounded-lg text-sm font-bold transition-colors flex items-center shrink-0">
+            <Link href="/laporan-keuangan" className="bg-gray-100 hover:bg-gray-200 text-teal-700 border border-gray-300 px-4 py-2 rounded-lg text-sm font-bold transition-colors flex items-center shrink-0">
               ✕ Reset
             </Link>
           )}
@@ -198,35 +198,35 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 print:grid-cols-4 print:gap-2">
         
         {/* Laba Bersih */}
-        <div className={`relative overflow-hidden rounded-xl p-5 md:p-6 border ${labaBersih >= 0 ? 'bg-emerald-900/10 border-emerald-500/20' : 'bg-red-900/10 border-red-500/20'} print:border-gray-300 print:bg-transparent`}>
-          <div className={`absolute top-0 left-0 w-1 h-full ${labaBersih >= 0 ? 'bg-emerald-500' : 'bg-red-500'} print:hidden`}></div>
-          <p className={`text-xs font-bold uppercase tracking-wide mb-2 ${labaBersih >= 0 ? 'text-emerald-400' : 'text-red-400'} print:text-gray-800`}>Laba Bersih Riil</p>
-          <h2 className="text-2xl md:text-3xl font-bold text-white m-0 print:text-black">Rp {labaBersih.toLocaleString('id-ID')}</h2>
-          <p className="text-xs text-slate-400 mt-1 print:hidden">Pendapatan dikurangi total beban</p>
+        <div className={`relative overflow-hidden rounded-xl p-5 md:p-6 border ${labaBersih >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'} print:border-gray-300 print:bg-transparent`}>
+          <div className={`absolute top-0 left-0 w-1 h-full ${labaBersih >= 0 ? 'bg-emerald-700' : 'bg-red-700'} print:hidden`}></div>
+          <p className={`text-xs font-bold uppercase tracking-wide mb-2 ${labaBersih >= 0 ? 'text-emerald-700' : 'text-red-700'} print:text-gray-800`}>Laba Bersih Riil</p>
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 m-0 print:text-black">Rp {labaBersih.toLocaleString('id-ID')}</h2>
+          <p className="text-xs text-gray-600 mt-1 print:hidden">Pendapatan dikurangi total beban</p>
         </div>
 
         {/* Safe to Withdraw (Prive) */}
-        <div className="relative overflow-hidden rounded-xl p-5 md:p-6 border bg-slate-900 border-sky-500/30 print:border-gray-300 print:bg-transparent">
-          <div className="absolute top-0 left-0 w-1 h-full bg-sky-400 print:hidden"></div>
-          <p className="text-xs font-bold uppercase tracking-wide mb-2 text-sky-400 print:text-gray-800">Safe to Withdraw (Prive)</p>
-          <h2 className="text-2xl md:text-3xl font-bold text-white m-0 print:text-black">Rp {batasAmanPrive > 0 ? batasAmanPrive.toLocaleString('id-ID') : 0}</h2>
-          <p className="text-xs text-slate-400 mt-1 print:hidden">Batas aman dana ditarik owner</p>
+        <div className="relative overflow-hidden rounded-xl p-5 md:p-6 border bg-white border-teal-200 print:border-gray-300 print:bg-transparent">
+          <div className="absolute top-0 left-0 w-1 h-full bg-teal-700 print:hidden"></div>
+          <p className="text-xs font-bold uppercase tracking-wide mb-2 text-teal-700 print:text-gray-800">Safe to Withdraw (Prive)</p>
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 m-0 print:text-black">Rp {batasAmanPrive > 0 ? batasAmanPrive.toLocaleString('id-ID') : 0}</h2>
+          <p className="text-xs text-gray-600 mt-1 print:hidden">Batas aman dana ditarik owner</p>
         </div>
 
         {/* Total Kas Masuk */}
-        <div className="relative overflow-hidden rounded-xl p-5 md:p-6 border bg-slate-900 border-slate-800 print:border-gray-300 print:bg-transparent">
-          <div className="absolute top-0 left-0 w-1 h-full bg-emerald-400 print:hidden"></div>
-          <p className="text-xs font-bold uppercase tracking-wide mb-2 text-emerald-400 print:text-gray-800">Total Kas Masuk (Lunas)</p>
-          <h2 className="text-2xl md:text-3xl font-bold text-white m-0 print:text-black">Rp {totalLunas.toLocaleString('id-ID')}</h2>
-          <p className="text-xs text-slate-400 mt-1 print:hidden">Dari tagihan terverifikasi</p>
+        <div className="relative overflow-hidden rounded-xl p-5 md:p-6 border bg-white border-gray-200 print:border-gray-300 print:bg-transparent">
+          <div className="absolute top-0 left-0 w-1 h-full bg-emerald-700 print:hidden"></div>
+          <p className="text-xs font-bold uppercase tracking-wide mb-2 text-emerald-700 print:text-gray-800">Total Kas Masuk (Lunas)</p>
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 m-0 print:text-black">Rp {totalLunas.toLocaleString('id-ID')}</h2>
+          <p className="text-xs text-gray-600 mt-1 print:hidden">Dari tagihan terverifikasi</p>
         </div>
 
         {/* Total Pengeluaran */}
-        <div className="relative overflow-hidden rounded-xl p-5 md:p-6 border bg-slate-900 border-slate-800 print:border-gray-300 print:bg-transparent">
-          <div className="absolute top-0 left-0 w-1 h-full bg-red-400 print:hidden"></div>
-          <p className="text-xs font-bold uppercase tracking-wide mb-2 text-red-400 print:text-gray-800">Total Beban & Prive</p>
-          <h2 className="text-2xl md:text-3xl font-bold text-white m-0 print:text-black">Rp {(totalSemuaBeban + totalGlobalPrive).toLocaleString('id-ID')}</h2>
-          <p className="text-xs text-slate-400 mt-1 print:hidden">Bbn: Rp {totalSemuaBeban.toLocaleString('id-ID')} • Prv: Rp {totalGlobalPrive.toLocaleString('id-ID')}</p>
+        <div className="relative overflow-hidden rounded-xl p-5 md:p-6 border bg-white border-gray-200 print:border-gray-300 print:bg-transparent">
+          <div className="absolute top-0 left-0 w-1 h-full bg-red-700 print:hidden"></div>
+          <p className="text-xs font-bold uppercase tracking-wide mb-2 text-red-700 print:text-gray-800">Total Beban & Prive</p>
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 m-0 print:text-black">Rp {(totalSemuaBeban + totalGlobalPrive).toLocaleString('id-ID')}</h2>
+          <p className="text-xs text-gray-600 mt-1 print:hidden">Bbn: Rp {totalSemuaBeban.toLocaleString('id-ID')} • Prv: Rp {totalGlobalPrive.toLocaleString('id-ID')}</p>
         </div>
 
       </div>
@@ -235,14 +235,14 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         
         {/* FORM CATAT PENGELUARAN / PENARIKAN OWNER (Hilang saat diprint) */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-xl print:hidden">
-          <h3 className="text-lg font-bold text-white mb-1">📝 Catat Kas Keluar / Prive</h3>
-          <p className="text-xs text-slate-400 mb-5">Catat pengeluaran tunai/transfer operasional atau penarikan dana oleh owner.</p>
+        <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 shadow-xl print:hidden">
+          <h3 className="text-lg font-bold text-gray-900 mb-1">📝 Catat Kas Keluar / Prive</h3>
+          <p className="text-xs text-gray-600 mb-5">Catat pengeluaran tunai/transfer operasional atau penarikan dana oleh owner.</p>
 
           <form action={tambahPengeluaranAction} className="flex flex-col gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-2">Kategori Transaksi</label>
-              <select name="kategori" required className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none appearance-none">
+              <label className="block text-xs font-semibold text-gray-600 mb-2">Kategori Transaksi</label>
+              <select name="kategori" required className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-teal-600 outline-none appearance-none">
                 <option value="Operasional">Operasional Rutin (Listrik, Air, Wifi...)</option>
                 <option value="A1 - Perawatan Rutin">A1 - Perawatan Rutin (Lampu, Kran)</option>
                 <option value="A2 - Perbaikan Struktur">A2 - Perbaikan Struktur (Bocor, Atap)</option>
@@ -253,14 +253,14 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-2">Nominal (Rp)</label>
+              <label className="block text-xs font-semibold text-gray-600 mb-2">Nominal (Rp)</label>
               {/* PERBAIKAN: Type text agar titik bisa diketik bebas */}
-              <input type="text" name="jumlah" required placeholder="Contoh: 750.000" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+              <input type="text" name="jumlah" required placeholder="Contoh: 750.000" className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-teal-600 outline-none" />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-2">Keterangan / Metode</label>
-              <input type="text" name="keterangan" placeholder="Contoh: Beli token listrik (Tunai)" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+              <label className="block text-xs font-semibold text-gray-600 mb-2">Keterangan / Metode</label>
+              <input type="text" name="keterangan" placeholder="Contoh: Beli token listrik (Tunai)" className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-teal-600 outline-none" />
             </div>
 
             <CatatPengeluaranButton />
@@ -268,34 +268,34 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
         </div>
 
         {/* RIWAYAT PENGELUARAN & PRIVE */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-xl print:bg-transparent print:border-none print:shadow-none print:p-0">
-          <h3 className="text-lg font-bold text-white mb-1 print:text-black">📋 Riwayat Kas Keluar ({daftarPengeluaran.length})</h3>
-          <p className="text-xs text-slate-400 mb-5 print:hidden">Daftar pengeluaran operasional dan penarikan yang tercatat.</p>
+        <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 shadow-xl print:bg-transparent print:border-none print:shadow-none print:p-0">
+          <h3 className="text-lg font-bold text-gray-900 mb-1 print:text-black">📋 Riwayat Kas Keluar ({daftarPengeluaran.length})</h3>
+          <p className="text-xs text-gray-600 mb-5 print:hidden">Daftar pengeluaran operasional dan penarikan yang tercatat.</p>
 
           <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar print:max-h-full print:overflow-visible">
             {daftarPengeluaran.map((p) => {
               const isPrive = p.kategori === 'Prive Owner'
               return (
-                <div key={p.id} className="bg-slate-950 border border-slate-800 rounded-lg p-4 flex justify-between items-center hover:border-slate-700 transition-colors print:bg-transparent print:border-b print:border-gray-300 print:rounded-none print:px-0">
+                <div key={p.id} className="bg-gray-50 border border-gray-200 rounded-lg p-4 flex justify-between items-center hover:border-gray-300 transition-colors print:bg-transparent print:border-b print:border-gray-300 print:rounded-none print:px-0">
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider print:border print:border-gray-400 print:text-gray-800 print:bg-transparent ${
-                        isPrive ? 'bg-sky-900/30 text-sky-400 border border-sky-800/50' : 'bg-red-900/30 text-red-400 border border-red-800/50'
+                        isPrive ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-red-50 text-red-700 border border-red-200'
                       }`}>
                         {p.kategori}
                       </span>
-                      <span className="text-[11px] text-slate-500 print:text-gray-600">
+                      <span className="text-[11px] text-gray-600 print:text-gray-600">
                         {new Date(p.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </span>
                     </div>
-                    <p className="text-sm text-white m-0 print:text-black">{p.keterangan}</p>
+                    <p className="text-sm text-gray-900 m-0 print:text-black">{p.keterangan}</p>
                     {p.pencatat && (
-                      <p className="text-[10px] text-slate-500 m-0 print:text-gray-500">Dicatat oleh: {p.pencatat.namaLengkap || p.pencatat.email}</p>
+                      <p className="text-[10px] text-gray-600 m-0 print:text-gray-500">Dicatat oleh: {p.pencatat.namaLengkap || p.pencatat.email}</p>
                     )}
                   </div>
                   
                   <div className="flex flex-col items-end gap-2">
-                    <span className="text-sm font-bold text-red-400 shrink-0 ml-3 print:text-black">
+                    <span className="text-sm font-bold text-red-700 shrink-0 ml-3 print:text-black">
                       - Rp {p.jumlah.toLocaleString('id-ID')}
                     </span>
                     {/* FITUR BARU: Form Hapus (Otomatis hilang di cetak berkat class print:hidden di komponennya) */}
@@ -306,7 +306,7 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
             })}
 
             {daftarPengeluaran.length === 0 && (
-              <div className="text-center p-8 text-slate-500 text-sm border border-dashed border-slate-800 rounded-lg print:border-gray-300">
+              <div className="text-center p-8 text-gray-600 text-sm border border-dashed border-gray-200 rounded-lg print:border-gray-300">
                 Belum ada riwayat pengeluaran yang tercatat.
               </div>
             )}
@@ -316,24 +316,24 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
       </div>
 
       {/* Tabel Riwayat Transaksi / Invoice */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-xl print:bg-transparent print:border-none print:shadow-none print:p-0">
-        <div className="flex flex-col md:flex-row justify-between md:items-center border-b border-slate-800 pb-4 mb-4 gap-2 print:border-gray-300">
-          <h2 className="text-lg font-bold text-white m-0 print:text-black">
+      <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 shadow-xl print:bg-transparent print:border-none print:shadow-none print:p-0">
+        <div className="flex flex-col md:flex-row justify-between md:items-center border-b border-gray-200 pb-4 mb-4 gap-2 print:border-gray-300">
+          <h2 className="text-lg font-bold text-gray-900 m-0 print:text-black">
             Riwayat Rinci Tagihan & Pendapatan ({daftarInvoice.length})
           </h2>
-          <span className="text-xs text-slate-400 print:hidden">
-            Potensi Piutang Belum Lunas: <strong className="text-yellow-500 text-sm">Rp {totalBelumLunas.toLocaleString('id-ID')}</strong>
+          <span className="text-xs text-gray-600 print:hidden">
+            Potensi Piutang Belum Lunas: <strong className="text-amber-800 text-sm">Rp {totalBelumLunas.toLocaleString('id-ID')}</strong>
           </span>
         </div>
 
         {daftarInvoice.length === 0 ? (
-          <div className="text-center p-10 border border-dashed border-slate-800 rounded-lg print:border-gray-300">
-            <p className="text-slate-500 text-sm m-0">Belum ada catatan transaksi keuangan.</p>
+          <div className="text-center p-10 border border-dashed border-gray-200 rounded-lg print:border-gray-300">
+            <p className="text-gray-600 text-sm m-0">Belum ada catatan transaksi keuangan.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-300 min-w-[600px] print:text-black">
-              <thead className="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-800 bg-slate-950/50 print:bg-transparent print:border-gray-400 print:text-gray-800">
+            <table className="w-full text-left text-sm text-gray-700 min-w-[600px] print:text-black">
+              <thead className="text-[11px] uppercase tracking-wider text-gray-600 border-b border-gray-200 bg-gray-50 print:bg-transparent print:border-gray-400 print:text-gray-800">
                 <tr>
                   <th className="p-4 font-semibold">ID Inv</th>
                   <th className="p-4 font-semibold">Kamar & Penghuni Utama</th>
@@ -344,32 +344,32 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
                   <th className="p-4 font-semibold text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800 print:divide-gray-300">
+              <tbody className="divide-y divide-gray-200 print:divide-gray-300">
                 {daftarInvoice.map((inv) => {
                   const nomorKamarTeks = inv.kamar?.nomorKamar ? `Kamar ${inv.kamar.nomorKamar}` : '[Kamar Arsip]'
                   const namaPenghuniTeks = inv.penghuni?.nama || 'Tanpa Nama Penghuni'
 
                   return (
-                    <tr key={inv.id} className="hover:bg-slate-800/30 transition-colors print:hover:bg-transparent">
-                      <td className="p-4 font-bold text-slate-400 print:text-gray-600">#{inv.id}</td>
+                    <tr key={inv.id} className="hover:bg-gray-100 transition-colors print:hover:bg-transparent">
+                      <td className="p-4 font-bold text-gray-600 print:text-gray-600">#{inv.id}</td>
                       <td className="p-4">
-                        <div className="font-bold text-white print:text-black">{nomorKamarTeks}</div>
-                        <div className="text-xs text-slate-500 mt-0.5 print:text-gray-600">{namaPenghuniTeks}</div>
+                        <div className="font-bold text-gray-900 print:text-black">{nomorKamarTeks}</div>
+                        <div className="text-xs text-gray-600 mt-0.5 print:text-gray-600">{namaPenghuniTeks}</div>
                       </td>
-                      <td className="p-4 font-bold text-emerald-400 print:text-black">
+                      <td className="p-4 font-bold text-emerald-700 print:text-black">
                         Rp {inv.jumlah.toLocaleString('id-ID')}
                       </td>
-                      <td className="p-4 text-xs text-slate-400 print:text-gray-600">
+                      <td className="p-4 text-xs text-gray-600 print:text-gray-600">
                         {new Date(inv.jatuhTempo).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </td>
                       
                       {/* FITUR BARU: Menampilkan Metode dan Bukti Bayar */}
                       <td className="p-4">
-                        <div className="text-xs font-semibold text-sky-400 print:text-gray-800">
+                        <div className="text-xs font-semibold text-teal-700 print:text-gray-800">
                           {inv.metodePembayaran || 'Belum Tercatat'}
                         </div>
                         {inv.buktiBayarUrl && (
-                          <a href={inv.buktiBayarUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-slate-400 hover:text-white underline mt-1 block print:hidden">
+                          <a href={inv.buktiBayarUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-gray-600 hover:text-gray-900 underline mt-1 block print:hidden">
                             Lihat Bukti Bayar ↗
                           </a>
                         )}
@@ -378,10 +378,10 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
                       <td className="p-4 text-center">
                         <span className={`px-3 py-1 rounded-full text-[11px] font-bold tracking-wide border print:border-gray-400 print:text-black print:bg-transparent ${
                           inv.status === 'LUNAS' 
-                            ? 'bg-emerald-900/20 text-emerald-400 border-emerald-800/50' 
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
                             : inv.status === 'MENUNGGU_VERIFIKASI'
-                            ? 'bg-yellow-900/20 text-yellow-500 border-yellow-800/50'
-                            : 'bg-red-900/20 text-red-400 border-red-800/50'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-red-50 text-red-700 border-red-200'
                         }`}>
                           {inv.status.replace('_', ' ')}
                         </span>

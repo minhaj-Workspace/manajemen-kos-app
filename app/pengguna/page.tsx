@@ -46,33 +46,33 @@ export default async function PenggunaPage() {
   })
 
   return (
-    <main style={{ padding: '40px', fontFamily: 'sans-serif', maxWidth: '900px', margin: '0 auto' }}>
+    <main style={{ padding: '40px', fontFamily: 'inherit', maxWidth: '900px', margin: '0 auto' }}>
       
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', flexWrap: 'wrap', gap: '15px' }}>
         <div>
-          <h1 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 5px 0', color: '#fff' }}>
+          <h1 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 5px 0', color: '#111827' }}>
             👥 Manajemen Otoritas Pengguna
           </h1>
-          <p style={{ color: '#a0aec0', margin: 0, fontSize: '14px' }}>
+          <p style={{ color: '#4b5563', margin: 0, fontSize: '14px' }}>
             Kelola hak akses akun (TENANT / OPERATOR / OWNER) yang terdaftar di sistem.
           </p>
         </div>
         
         <Link 
           href="/" 
-          style={{ backgroundColor: '#4a5568', color: '#fff', padding: '10px 14px', borderRadius: '6px', textDecoration: 'none', fontWeight: 'bold', fontSize: '13px' }}
+          style={{ backgroundColor: '#e4e7ec', color: '#111827', padding: '10px 14px', borderRadius: '6px', textDecoration: 'none', fontWeight: 'bold', fontSize: '13px' }}
         >
           ← Kembali ke Dasbor
         </Link>
       </div>
 
       {/* Tabel Daftar Pengguna */}
-      <div style={{ backgroundColor: '#1a202c', border: '1px solid #2d3748', borderRadius: '8px', overflow: 'hidden' }}>
+      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', color: '#cbd5e0', fontSize: '14px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', color: '#374151', fontSize: '14px' }}>
             <thead>
-              <tr style={{ backgroundColor: '#2d3748', color: '#fff', borderBottom: '1px solid #4a5568' }}>
+              <tr style={{ backgroundColor: '#f2f4f7', color: '#111827', borderBottom: '1px solid #d0d5dd' }}>
                 <th style={{ padding: '15px' }}>ID</th>
                 <th style={{ padding: '15px' }}>Email Akun</th>
                 <th style={{ padding: '15px' }}>Role Saat Ini</th>
@@ -85,26 +85,26 @@ export default async function PenggunaPage() {
                 const targetRole = isOperatorOrOwner ? 'TENANT' : 'OPERATOR'
 
                 return (
-                  <tr key={user.id} style={{ borderBottom: '1px solid #2d3748' }}>
+                  <tr key={user.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
                     <td style={{ padding: '15px' }}>{user.id}</td>
-                    <td style={{ padding: '15px', fontWeight: 'bold', color: '#fff' }}>{user.email}</td>
+                    <td style={{ padding: '15px', fontWeight: 'bold', color: '#111827' }}>{user.email}</td>
                     <td style={{ padding: '15px' }}>
                       <span style={{ 
                         padding: '4px 10px', 
                         borderRadius: '20px', 
                         fontSize: '12px', 
                         fontWeight: 'bold',
-                        backgroundColor: isOperatorOrOwner ? '#22543d' : '#2b6cb0',
-                        color: isOperatorOrOwner ? '#c6f6d5' : '#ebf8ff'
+                        backgroundColor: isOperatorOrOwner ? '#067647' : '#0f766e',
+                        color: isOperatorOrOwner ? '#ffffff' : '#ffffff'
                       }}>
                         {user.role}
                       </span>
                     </td>
                     <td style={{ padding: '15px', textAlign: 'center' }}>
                       {user.id === sesi?.id ? (
-                        <span style={{ color: '#a0aec0', fontSize: '12px' }}>Akun Anda</span>
+                        <span style={{ color: '#4b5563', fontSize: '12px' }}>Akun Anda</span>
                       ) : userRole !== 'OWNER' ? (
-                        <span style={{ color: '#a0aec0', fontSize: '12px' }}>Hanya Owner</span>
+                        <span style={{ color: '#4b5563', fontSize: '12px' }}>Hanya Owner</span>
                       ) : (
                       <UbahPeranForm userId={user.id} email={user.email} targetRole={targetRole} namaIsian="newRole" actionFn={updateRoleAction} />
                       )}

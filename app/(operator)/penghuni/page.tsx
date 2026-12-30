@@ -206,64 +206,64 @@ export default async function KelolaPenghuniPage() {
   }
 
   return (
-    <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-slate-950 font-sans text-slate-100 flex flex-col gap-6">
+    <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-gray-50 text-gray-900 flex flex-col gap-6">
       
       {/* HEADER HALAMAN */}
-      <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-slate-800 pb-5 gap-4">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-gray-200 pb-5 gap-4">
         <div>
-          <span className="text-xs uppercase tracking-widest text-emerald-400 font-bold">Tenant Management</span>
-          <h1 className="text-2xl md:text-3xl font-bold text-white mt-1 mb-2">Manajemen Penghuni & Onboarding</h1>
-          <p className="text-sm text-slate-400 m-0">Kelola registrasi penyewa, penambahan anggota kamar, arsip KTP, dan *check-out*.</p>
+          <span className="text-xs uppercase tracking-widest text-emerald-700 font-bold">Tenant Management</span>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mt-1 mb-2">Manajemen Penghuni & Onboarding</h1>
+          <p className="text-sm text-gray-600 m-0">Kelola registrasi penyewa, penambahan anggota kamar, arsip KTP, dan *check-out*.</p>
         </div>
-        <div className="bg-slate-900 border border-slate-800 px-4 py-2.5 rounded-lg text-sm font-bold shadow-lg shrink-0 w-fit">
-          Total Penghuni: <span className="text-emerald-400">{daftarPenghuni.length} Aktif</span>
+        <div className="bg-white border border-gray-200 px-4 py-2.5 rounded-lg text-sm font-bold shadow-lg shrink-0 w-fit">
+          Total Penghuni: <span className="text-emerald-700">{daftarPenghuni.length} Aktif</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.5fr] gap-6 items-start">
         
         {/* FORM REGISTRASI / TAMBAH PENGHUNI */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-xl sticky top-6">
-          <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
-            <span className="text-yellow-500">➕</span> Registrasi / Tambah Penghuni
+        <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 shadow-xl sticky top-6">
+          <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
+            <span className="text-amber-800">➕</span> Registrasi / Tambah Penghuni
           </h3>
-          <p className="text-xs text-slate-400 mb-5">Daftarkan penyewa utama atau pendamping lengkap dengan berkas KTP.</p>
+          <p className="text-xs text-gray-600 mb-5">Daftarkan penyewa utama atau pendamping lengkap dengan berkas KTP.</p>
 
           <form action={tambahPenghuniAction} method="POST" encType="multipart/form-data" className="flex flex-col gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Nama Lengkap Resmi</label>
-              <input type="text" name="nama" required placeholder="Sesuai KTP..." className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Nama Lengkap Resmi</label>
+              <input type="text" name="nama" required placeholder="Sesuai KTP..." className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none transition-all" />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">NIK (Opsional)</label>
-                <input type="text" name="nik" placeholder="16 Digit NIK" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">NIK (Opsional)</label>
+                <input type="text" name="nik" placeholder="16 Digit NIK" className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none transition-all" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">Nomor WA Aktif</label>
-                <input type="text" name="nomorHp" required placeholder="Contoh: 081234..." className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Nomor WA Aktif</label>
+                <input type="text" name="nomorHp" required placeholder="Contoh: 081234..." className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none transition-all" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Status Peran di Kamar</label>
-              <select name="isAkunUtama" defaultValue="true" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Status Peran di Kamar</label>
+              <select name="isAkunUtama" defaultValue="true" className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
                 <option value="true">👑 Penghuni Utama (Penanggung Jawab Tagihan)</option>
                 <option value="false">👥 Penghuni Pendamping (Suami/Istri/Rekan)</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-sky-400 mb-1.5">Scan / Foto KTP (JPG/PNG)</label>
-              <span className="text-[10px] text-slate-400 block mb-1">* Maksimal ukuran file 2 MB. Tersimpan aman (Base64) di Database.</span>
-              <input type="file" name="ktpfile" accept="image/*" className="w-full bg-slate-950 border border-slate-700 text-slate-300 p-2.5 rounded-lg text-xs file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-sky-950 file:text-sky-400 hover:file:bg-sky-900 cursor-pointer" />
+              <label className="block text-xs font-bold text-teal-700 mb-1.5">Scan / Foto KTP (JPG/PNG)</label>
+              <span className="text-[10px] text-gray-600 block mb-1">* Maksimal ukuran file 2 MB. Tersimpan aman (Base64) di Database.</span>
+              <input type="file" name="ktpfile" accept="image/*" className="w-full bg-gray-50 border border-gray-300 text-gray-700 p-2.5 rounded-lg text-xs file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer" />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">Durasi Sewa Awal</label>
-                <select name="durasiBulan" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Durasi Sewa Awal</label>
+                <select name="durasiBulan" className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
                   <option value="1">1 Bulan</option>
                   <option value="3">3 Bulan</option>
                   <option value="6">6 Bulan</option>
@@ -271,26 +271,26 @@ export default async function KelolaPenghuniPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">Mulai Masuk</label>
-                <input type="date" name="tanggalMasuk" defaultValue={new Date().toISOString().split('T')[0]} required className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Mulai Masuk</label>
+                <input type="date" name="tanggalMasuk" defaultValue={new Date().toISOString().split('T')[0]} required className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none" />
               </div>
             </div>
 
-            <div className="border-t border-slate-800 pt-4 mt-1 flex flex-col gap-4">
+            <div className="border-t border-gray-200 pt-4 mt-1 flex flex-col gap-4">
               <div>
-                <label className="block text-xs font-bold text-yellow-500 mb-1.5">Email Login Tenant</label>
-                <input type="email" name="email" placeholder="email@tenant.com (Opsional untuk Pendamping)" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 outline-none transition-all" />
+                <label className="block text-xs font-bold text-amber-800 mb-1.5">Email Login Tenant</label>
+                <input type="email" name="email" placeholder="email@tenant.com (Opsional untuk Pendamping)" className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-amber-600 outline-none transition-all" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-yellow-500 mb-1.5">Password Awal</label>
-                <input type="text" name="password" placeholder="Kata sandi portal..." className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 outline-none transition-all" />
+                <label className="block text-xs font-bold text-amber-800 mb-1.5">Password Awal</label>
+                <input type="text" name="password" placeholder="Kata sandi portal..." className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-amber-600 outline-none transition-all" />
               </div>
             </div>
 
-            <div className="border-t border-slate-800 pt-4 mt-1 flex flex-col gap-4">
+            <div className="border-t border-gray-200 pt-4 mt-1 flex flex-col gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">Alokasi Kamar</label>
-                <select name="kamarId" required className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Alokasi Kamar</label>
+                <select name="kamarId" required className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
                   <option value="">-- Pilih Kamar --</option>
                   {semuaKamar.map(k => (
                     <option key={k.id} value={k.id}>
@@ -302,8 +302,8 @@ export default async function KelolaPenghuniPage() {
               
               {/* FITUR BARU: Penentuan Pembayaran Langsung */}
               <div>
-                <label className="block text-xs font-bold text-emerald-400 mb-1.5">Status Tagihan Awal</label>
-                <select name="statusBayarAwal" className="w-full bg-slate-950 border border-slate-700 text-white p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none appearance-none">
+                <label className="block text-xs font-bold text-emerald-700 mb-1.5">Status Tagihan Awal</label>
+                <select name="statusBayarAwal" className="w-full bg-gray-50 border border-gray-300 text-gray-900 p-3 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none appearance-none">
                   <option value="BELUM_LUNAS">Tangguhkan (Belum Lunas)</option>
                   <option value="LUNAS_TUNAI">Bayar Langsung - Lunas Tunai (Cash)</option>
                   <option value="LUNAS_TRANSFER">Bayar Langsung - Lunas Transfer</option>
@@ -316,9 +316,9 @@ export default async function KelolaPenghuniPage() {
         </div>
 
         {/* DAFTAR PENGHUNI AKTIF */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-xl">
-          <h3 className="text-lg font-bold text-white mb-1">📋 Daftar Penghuni Aktif</h3>
-          <p className="text-xs text-slate-400 mb-5">Daftar seluruh penyewa dan anggota kamar yang aktif.</p>
+        <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 shadow-xl">
+          <h3 className="text-lg font-bold text-gray-900 mb-1">📋 Daftar Penghuni Aktif</h3>
+          <p className="text-xs text-gray-600 mb-5">Daftar seluruh penyewa dan anggota kamar yang aktif.</p>
 
           <div className="flex flex-col gap-3">
             {daftarPenghuni.map((p: any) => {
@@ -332,43 +332,43 @@ export default async function KelolaPenghuniPage() {
               const waLink = `https://wa.me/${waNumber}?text=${defaultWaMessage}`
 
               return (
-                <div key={p.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row justify-between sm:items-center gap-4 hover:border-slate-700 transition-colors shadow-lg">
+                <div key={p.id} className="bg-gray-50 border border-gray-200 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row justify-between sm:items-center gap-4 hover:border-gray-300 transition-colors shadow-lg">
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center flex-wrap gap-2">
-                      <h4 className="m-0 text-base font-bold text-white">{p.nama}</h4>
-                      <span className="bg-emerald-900/20 text-emerald-400 border border-emerald-800/50 px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase">
+                      <h4 className="m-0 text-base font-bold text-gray-900">{p.nama}</h4>
+                      <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase">
                         Kamar {p.kamar?.nomorKamar || '-'}
                       </span>
                       {p.isAkunUtama ? (
-                        <span className="bg-yellow-900/20 text-yellow-500 border border-yellow-800/50 px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase">
+                        <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase">
                           👑 Akun Utama
                         </span>
                       ) : (
-                        <span className="bg-sky-900/20 text-sky-400 border border-sky-800/50 px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase">
+                        <span className="bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase">
                           👥 Pendamping
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
+                    <div className="flex items-center gap-3 text-xs text-gray-600 flex-wrap">
                       <span className="flex items-center gap-1" title="NIK">💳 {p.nik || 'NIK Kosong'}</span>
                       <span className="flex items-center gap-1">📱 {p.nomorHp}</span>
                       <span className="flex items-center gap-1">✉️ {tenantEmail}</span>
                       {p.fotoKtp ? (
-                        <a href={p.fotoKtp} target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:underline font-bold">
+                        <a href={p.fotoKtp} target="_blank" rel="noopener noreferrer" className="text-teal-700 hover:underline font-bold">
                           📄 Lihat KTP
                         </a>
                       ) : (
-                        <span className="text-slate-600">KTP Belum Diunggah</span>
+                        <span className="text-gray-500">KTP Belum Diunggah</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex gap-2 items-center flex-wrap sm:justify-end pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-800">
+                  <div className="flex gap-2 items-center flex-wrap sm:justify-end pt-3 sm:pt-0 border-t sm:border-t-0 border-gray-200">
                     <a 
                       href={waLink} 
                       target="_blank" 
                       rel="noopener noreferrer"
-                      className="bg-emerald-900/20 hover:bg-emerald-900/40 text-emerald-400 border border-emerald-800/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
+                      className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
                     >
                       💬 Kirim Info WA
                     </a>
@@ -380,7 +380,7 @@ export default async function KelolaPenghuniPage() {
             })}
 
             {daftarPenghuni.length === 0 && (
-              <div className="text-center p-10 border border-dashed border-slate-800 rounded-xl text-slate-500 text-sm">
+              <div className="text-center p-10 border border-dashed border-gray-200 rounded-xl text-gray-600 text-sm">
                 Belum ada data penghuni aktif di kamar mana pun.
               </div>
             )}

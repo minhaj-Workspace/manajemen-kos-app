@@ -13,8 +13,8 @@ export default function SubmitKamarButton() {
       className={`
         w-full md:w-auto px-6 py-3 rounded-lg font-bold transition-all mt-4
         ${pending 
-          ? 'bg-yellow-600/50 text-yellow-900 cursor-not-allowed' 
-          : 'bg-yellow-500 hover:bg-yellow-400 text-yellow-900 shadow-lg'
+          ? 'bg-amber-100 text-white cursor-not-allowed' 
+          : 'bg-amber-700 hover:bg-amber-800 text-white shadow-lg'
         }
       `}
     >

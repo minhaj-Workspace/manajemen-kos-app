@@ -8,7 +8,7 @@ export function SubmitMaintenanceBtn({ text }: { text: string }) {
       type="submit" 
       disabled={pending}
       className={`w-full py-2 px-4 rounded-lg font-bold text-sm transition-all ${
-        pending ? 'bg-sky-900/50 text-sky-400 cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+        pending ? 'bg-teal-50 text-white cursor-not-allowed' : 'bg-teal-700 hover:bg-teal-800 text-white'
       }`}
     >
       {pending ? 'Menyimpan...' : text}

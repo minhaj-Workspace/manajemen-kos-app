@@ -158,39 +158,39 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
   }
 
   return (
-    <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-slate-950 font-sans text-slate-100 flex flex-col gap-6">
+    <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-gray-50 text-gray-900 flex flex-col gap-6">
 
       {/* HEADER HALAMAN */}
-      <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-slate-800 pb-5 gap-4">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-gray-200 pb-5 gap-4">
         <div>
-          <span className="text-[10px] uppercase tracking-widest text-sky-400 font-bold">Payment & Document Audit</span>
-          <h1 className="text-2xl md:text-3xl font-bold text-white mt-1 mb-2">Verifikasi & Tinjau Dokumen</h1>
-          <p className="text-sm text-slate-400 m-0">Validasi berkas utama & pendamping, tinjau bukti bayar via popup interaktif, serta kelola arsip.</p>
+          <span className="text-[10px] uppercase tracking-widest text-teal-700 font-bold">Payment & Document Audit</span>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mt-1 mb-2">Verifikasi & Tinjau Dokumen</h1>
+          <p className="text-sm text-gray-600 m-0">Validasi berkas utama & pendamping, tinjau bukti bayar via popup interaktif, serta kelola arsip.</p>
         </div>
 
         <div className="flex items-center gap-3">
           {keyword && (
-            <a href="/verifikasi" className="bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 px-4 py-2 rounded-lg text-xs font-bold transition-colors">
+            <a href="/verifikasi" className="bg-gray-100 hover:bg-gray-200 text-teal-700 border border-gray-300 px-4 py-2 rounded-lg text-xs font-bold transition-colors">
               ✕ Reset Filter
             </a>
           )}
-          <div className="bg-slate-900 border border-slate-800 px-4 py-2 rounded-lg text-right shadow-sm">
-            <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold m-0">Antrean Aktif</p>
-            <p className="text-xl font-bold text-amber-400 m-0">{antreanPending.length} <span className="text-xs font-normal text-slate-400">Tiket</span></p>
+          <div className="bg-white border border-gray-200 px-4 py-2 rounded-lg text-right shadow-sm">
+            <p className="text-[10px] text-gray-600 uppercase tracking-widest font-bold m-0">Antrean Aktif</p>
+            <p className="text-xl font-bold text-amber-800 m-0">{antreanPending.length} <span className="text-xs font-normal text-gray-600">Tiket</span></p>
           </div>
         </div>
       </div>
 
       {/* ANTREAN MASUK */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-xl">
-        <h2 className="text-sm font-bold text-white mb-1">⏳ Antrean Verifikasi Dokumen & Pembayaran</h2>
-        <p className="text-xs text-slate-400 mb-5">Periksa berkas KTP seluruh penghuni (Utama & Pendamping) serta bukti transfer secara komprehensif.</p>
+      <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 shadow-xl">
+        <h2 className="text-sm font-bold text-gray-900 mb-1">⏳ Antrean Verifikasi Dokumen & Pembayaran</h2>
+        <p className="text-xs text-gray-600 mb-5">Periksa berkas KTP seluruh penghuni (Utama & Pendamping) serta bukti transfer secara komprehensif.</p>
 
         <div className="flex flex-col gap-5">
           {antreanPending.length === 0 ? (
-            <div className="text-center p-10 border border-dashed border-slate-800 rounded-xl">
-              <p className="text-sm font-bold text-emerald-400 m-0 mb-1">✅ Semua antrean verifikasi sudah bersih!</p>
-              <p className="text-xs text-slate-500 m-0">Tidak ada dokumen baru yang memerlukan tindakan.</p>
+            <div className="text-center p-10 border border-dashed border-gray-200 rounded-xl">
+              <p className="text-sm font-bold text-emerald-700 m-0 mb-1">✅ Semua antrean verifikasi sudah bersih!</p>
+              <p className="text-xs text-gray-600 m-0">Tidak ada dokumen baru yang memerlukan tindakan.</p>
             </div>
           ) : (
             antreanPending.map((inv) => {
@@ -203,40 +203,40 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
               const buktiUrl = (inv as any).buktiBayarUrl
 
               return (
-                <div key={inv.id} className="bg-slate-950 border border-slate-800 rounded-xl p-5 flex flex-col gap-4 shadow-sm hover:border-slate-700 transition-colors">
+                <div key={inv.id} className="bg-gray-50 border border-gray-200 rounded-xl p-5 flex flex-col gap-4 shadow-sm hover:border-gray-300 transition-colors">
                   
                   {/* Info Utama */}
-                  <div className="flex flex-col md:flex-row md:justify-between md:items-center border-b border-slate-800 pb-4 gap-3">
+                  <div className="flex flex-col md:flex-row md:justify-between md:items-center border-b border-gray-200 pb-4 gap-3">
                     <div>
-                      <h3 className="m-0 text-base font-bold text-white flex items-center gap-2">
-                        Kamar {inv.kamar?.nomorKamar || '-'} <span className="text-xs text-sky-400 font-normal">({inv.kamar?.tipe || 'Tipe Umum'})</span>
+                      <h3 className="m-0 text-base font-bold text-gray-900 flex items-center gap-2">
+                        Kamar {inv.kamar?.nomorKamar || '-'} <span className="text-xs text-teal-700 font-normal">({inv.kamar?.tipe || 'Tipe Umum'})</span>
                       </h3>
-                      <p className="text-xs text-slate-400 m-0 mt-1">INV-{inv.id.toString().padStart(4, '0')} • Penanggung Jawab: <strong className="text-slate-200">{penghuniUtama?.nama || 'Tanpa Nama'}</strong></p>
+                      <p className="text-xs text-gray-600 m-0 mt-1">INV-{inv.id.toString().padStart(4, '0')} • Penanggung Jawab: <strong className="text-gray-900">{penghuniUtama?.nama || 'Tanpa Nama'}</strong></p>
                     </div>
-                    <span className="bg-amber-900/20 text-amber-500 border border-amber-800/50 px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase w-fit">
+                    <span className="bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase w-fit">
                       {inv.status.replace('_', ' ')}
                     </span>
                   </div>
 
                   {/* Panel Berkas Komprehensif (Utama & Pendamping) */}
-                  <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col gap-3">
-                    <p className="m-0 text-xs font-bold text-amber-400 tracking-wider uppercase">📁 Dokumen Lampiran & Penghuni Kamar ({daftarSemuaPenghuniInKamar.length} Orang)</p>
+                  <div className="bg-white p-4 rounded-xl border border-gray-200 flex flex-col gap-3">
+                    <p className="m-0 text-xs font-bold text-amber-800 tracking-wider uppercase">📁 Dokumen Lampiran & Penghuni Kamar ({daftarSemuaPenghuniInKamar.length} Orang)</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       
                       {/* Daftar KTP Semua Penghuni (Utama & Pendamping) */}
-                      <div className="bg-slate-950 border border-slate-800 p-3 rounded-lg flex flex-col gap-2">
-                        <p className="text-[10px] text-slate-500 uppercase tracking-widest m-0 font-bold">Scan KTP Penghuni</p>
+                      <div className="bg-gray-50 border border-gray-200 p-3 rounded-lg flex flex-col gap-2">
+                        <p className="text-[10px] text-gray-600 uppercase tracking-widest m-0 font-bold">Scan KTP Penghuni</p>
                         {daftarSemuaPenghuniInKamar.length === 0 ? (
-                          <span className="text-xs text-slate-500 italic">Belum ada data penghuni terdaftar.</span>
+                          <span className="text-xs text-gray-600 italic">Belum ada data penghuni terdaftar.</span>
                         ) : (
                           <div className="flex flex-col gap-2 mt-1">
                             {daftarSemuaPenghuniInKamar.map((p) => (
-                              <div key={p.id} className="flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-800/60">
+                              <div key={p.id} className="flex justify-between items-center bg-white p-2 rounded border border-gray-200">
                                 <div>
-                                  <p className="text-xs font-bold text-white m-0">
-                                    {p.nama} {p.isAkunUtama ? <span className="text-[9px] bg-sky-900/40 text-sky-400 px-1.5 py-0.5 rounded ml-1">Utama</span> : <span className="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded ml-1">Pendamping</span>}
+                                  <p className="text-xs font-bold text-gray-900 m-0">
+                                    {p.nama} {p.isAkunUtama ? <span className="text-[9px] bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded ml-1">Utama</span> : <span className="text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded ml-1">Pendamping</span>}
                                   </p>
-                                  <p className="text-[10px] text-slate-400 m-0">NIK: {p.nik || 'Belum diisi'}</p>
+                                  <p className="text-[10px] text-gray-600 m-0">NIK: {p.nik || 'Belum diisi'}</p>
                                 </div>
                                 <DocumentPreviewModal 
                                   title={`KTP - ${p.nama}`} 
@@ -250,19 +250,19 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
                       </div>
 
                       {/* Bukti Transfer Pembayaran */}
-                      <div className="bg-slate-950 border border-slate-800 p-3 rounded-lg flex flex-col justify-between">
+                      <div className="bg-gray-50 border border-gray-200 p-3 rounded-lg flex flex-col justify-between">
                         <div>
-                          <p className="text-[10px] text-slate-500 uppercase tracking-widest m-0 mb-1 font-bold">Bukti Transfer Tagihan</p>
-                          <p className="text-sm font-bold text-emerald-400 m-0">Rp {inv.jumlah.toLocaleString('id-ID')}</p>
-                          <p className="text-[10px] text-slate-400 mt-1">Jatuh Tempo: {new Date(inv.jatuhTempo).toLocaleDateString('id-ID')}</p>
+                          <p className="text-[10px] text-gray-600 uppercase tracking-widest m-0 mb-1 font-bold">Bukti Transfer Tagihan</p>
+                          <p className="text-sm font-bold text-emerald-700 m-0">Rp {inv.jumlah.toLocaleString('id-ID')}</p>
+                          <p className="text-[10px] text-gray-600 mt-1">Jatuh Tempo: {new Date(inv.jatuhTempo).toLocaleDateString('id-ID')}</p>
                         </div>
-                        <div className="mt-3 pt-3 border-t border-slate-900 flex justify-between items-center">
-                          <span className="text-[10px] text-slate-400">Status Transfer</span>
+                        <div className="mt-3 pt-3 border-t border-gray-200 flex justify-between items-center">
+                          <span className="text-[10px] text-gray-600">Status Transfer</span>
                           <DocumentPreviewModal 
                             title={`Bukti Transfer - INV-${inv.id.toString().padStart(4, '0')}`} 
                             url={buktiUrl} 
                             buttonLabel="🔍 Pratinjau Bukti Bayar" 
-                            buttonClass="bg-slate-800 hover:bg-slate-700 text-emerald-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                            buttonClass="bg-gray-100 hover:bg-gray-200 text-emerald-700 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
                           />
                         </div>
                       </div>
@@ -273,7 +273,7 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
                   {/* Aksi Keputusan */}
                   <div className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-2">
                     {waLink && (
-                      <a href={waLink} target="_blank" rel="noreferrer" className="bg-emerald-900/20 text-emerald-400 border border-emerald-800/30 px-3 py-2 rounded-lg text-xs font-bold w-full sm:w-auto text-center hover:bg-emerald-900/40 transition-colors">
+                      <a href={waLink} target="_blank" rel="noreferrer" className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-lg text-xs font-bold w-full sm:w-auto text-center hover:bg-emerald-100 transition-colors">
                         💬 Hubungi Penanggung Jawab via WA
                       </a>
                     )}
@@ -301,14 +301,14 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
       </div>
 
       {/* ARSIP RIWAYAT & PEMBATALAN */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 md:p-6 shadow-xl">
-        <h2 className="text-sm font-bold text-white mb-1">📚 Arsip Persetujuan Terbaru</h2>
-        <p className="text-xs text-slate-400 mb-5">Daftar transaksi yang telah disetujui. Anda dapat meninjau kembali berkas seluruh penghuni atau membatalkan persetujuan.</p>
+      <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 shadow-xl">
+        <h2 className="text-sm font-bold text-gray-900 mb-1">📚 Arsip Persetujuan Terbaru</h2>
+        <p className="text-xs text-gray-600 mb-5">Daftar transaksi yang telah disetujui. Anda dapat meninjau kembali berkas seluruh penghuni atau membatalkan persetujuan.</p>
 
         <div className="flex flex-col gap-3">
           {riwayatDisetujui.length === 0 ? (
-            <div className="text-center p-6 border border-dashed border-slate-800 rounded-xl">
-              <p className="text-xs text-slate-500 m-0">Belum ada riwayat persetujuan di dalam arsip.</p>
+            <div className="text-center p-6 border border-dashed border-gray-200 rounded-xl">
+              <p className="text-xs text-gray-600 m-0">Belum ada riwayat persetujuan di dalam arsip.</p>
             </div>
           ) : (
             riwayatDisetujui.map((inv) => {
@@ -317,50 +317,50 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
               const buktiUrl = (inv as any).buktiBayarUrl
 
               return (
-                <details key={inv.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-white group cursor-pointer hover:border-slate-700 transition-colors">
+                <details key={inv.id} className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-gray-900 group cursor-pointer hover:border-gray-300 transition-colors">
                   <summary className="flex flex-col sm:flex-row justify-between sm:items-center outline-none gap-3">
                     <div>
-                      <h4 className="m-0 text-sm font-bold text-white flex items-center gap-2">
-                        Kamar {inv.kamar?.nomorKamar || '-'} <span className="text-emerald-400 font-normal">({penghuniUtama?.nama || 'Tanpa Nama'})</span>
+                      <h4 className="m-0 text-sm font-bold text-gray-900 flex items-center gap-2">
+                        Kamar {inv.kamar?.nomorKamar || '-'} <span className="text-emerald-700 font-normal">({penghuniUtama?.nama || 'Tanpa Nama'})</span>
                       </h4>
-                      <p className="text-xs text-slate-400 m-0 mt-1">
+                      <p className="text-xs text-gray-600 m-0 mt-1">
                         Rp {inv.jumlah.toLocaleString('id-ID')} • Lunas: {inv.tanggalBayar ? new Date(inv.tanggalBayar).toLocaleDateString('id-ID') : '-'} • Total Penghuni: {daftarPenghuniKamar.length} Orang
                       </p>
                     </div>
-                    <span className="bg-slate-900 text-sky-400 border border-slate-800 px-3 py-1.5 rounded-lg text-[10px] font-bold group-open:bg-sky-900/30 transition-colors w-fit">
+                    <span className="bg-white text-teal-700 border border-gray-200 px-3 py-1.5 rounded-lg text-[10px] font-bold group-open:bg-teal-50 transition-colors w-fit">
                       Lihat Detail & Berkas Kamar 🔍
                     </span>
                   </summary>
 
-                  <div className="mt-4 pt-4 border-t border-slate-800 flex flex-col gap-4 cursor-auto">
+                  <div className="mt-4 pt-4 border-t border-gray-200 flex flex-col gap-4 cursor-auto">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                       <div>
-                        <p className="text-slate-500 m-0 mb-1">ID Tagihan / Status</p>
-                        <p className="font-bold text-slate-300 m-0">INV-{inv.id.toString().padStart(4, '0')} • <span className="text-emerald-400">Kamar Terisi</span></p>
+                        <p className="text-gray-600 m-0 mb-1">ID Tagihan / Status</p>
+                        <p className="font-bold text-gray-700 m-0">INV-{inv.id.toString().padStart(4, '0')} • <span className="text-emerald-700">Kamar Terisi</span></p>
                       </div>
                       <div>
-                        <p className="text-slate-500 m-0 mb-1">Daftar KTP Penghuni Kamar</p>
+                        <p className="text-gray-600 m-0 mb-1">Daftar KTP Penghuni Kamar</p>
                         <div className="flex flex-col gap-1 mt-1">
                           {daftarPenghuniKamar.map((p) => (
-                            <div key={p.id} className="flex items-center justify-between bg-slate-900 p-1.5 rounded border border-slate-800/50">
-                              <span className="text-[11px] text-slate-200">{p.nama}</span>
+                            <div key={p.id} className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-200">
+                              <span className="text-[11px] text-gray-900">{p.nama}</span>
                               <DocumentPreviewModal title={`KTP - ${p.nama}`} url={p.fotoKtp} buttonLabel="🔍 KTP" />
                             </div>
                           ))}
                         </div>
                       </div>
                       <div>
-                        <p className="text-slate-500 m-0 mb-1">Bukti Bayar Transaksi</p>
+                        <p className="text-gray-600 m-0 mb-1">Bukti Bayar Transaksi</p>
                         <DocumentPreviewModal 
                           title={`Bukti - INV-${inv.id.toString().padStart(4, '0')}`} 
                           url={buktiUrl} 
                           buttonLabel="🔍 Buka Bukti Bayar" 
-                          buttonClass="bg-slate-800 hover:bg-slate-700 text-emerald-400 px-3 py-1.5 rounded text-xs font-bold transition-colors w-full text-center"
+                          buttonClass="bg-gray-100 hover:bg-gray-200 text-emerald-700 px-3 py-1.5 rounded text-xs font-bold transition-colors w-full text-center"
                         />
                       </div>
                     </div>
                     
-                    <div className="flex justify-end pt-2 border-t border-slate-900">
+                    <div className="flex justify-end pt-2 border-t border-gray-200">
                       <ConfirmForm actionFn={batalkanPersetujuanAction} confirmMsg="Yakin ingin membatalkan persetujuan ini? Tagihan akan kembali ke Antrean Verifikasi.">
                         <input type="hidden" name="invoiceId" value={inv.id} />
                         <input type="hidden" name="kamarId" value={inv.kamarId?.toString() || ''} />

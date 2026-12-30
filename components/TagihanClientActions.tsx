@@ -8,7 +8,7 @@ export function SubmitTagihanBtn() {
       type="submit" 
       disabled={pending}
       className={`w-full p-3 rounded-lg text-sm font-bold transition-all shadow-md mt-2 ${
-        pending ? 'bg-sky-900/50 text-sky-500/50 cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-sky-900/20'
+        pending ? 'bg-teal-50 text-white cursor-not-allowed' : 'bg-teal-700 hover:bg-teal-800 text-white shadow-gray-900/5'
       }`}
     >
       {pending ? 'Menerbitkan...' : 'Terbitkan Invoice'}
@@ -31,7 +31,7 @@ function HapusBtn() {
   const { pending } = useFormStatus()
   return (
     <button type="submit" disabled={pending} title="Hapus Invoice" className={`p-2 rounded text-lg transition-colors ${
-      pending ? 'text-slate-600 cursor-not-allowed' : 'text-slate-500 hover:text-red-400 hover:bg-red-900/20'
+      pending ? 'text-gray-500 cursor-not-allowed' : 'text-gray-600 hover:text-red-700 hover:bg-red-100'
     }`}>
       🗑️
     </button>

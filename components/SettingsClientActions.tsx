@@ -8,7 +8,7 @@ export function SubmitSettingBtn({ text = 'Simpan' }: { text?: string }) {
       type="submit" 
       disabled={pending}
       className={`px-4 py-2 rounded-lg text-sm font-bold transition-all shadow-md ${
-        pending ? 'bg-emerald-900/50 text-emerald-500/50 cursor-not-allowed' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-900/20'
+        pending ? 'bg-emerald-50 text-white cursor-not-allowed' : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-gray-900/5'
       }`}
     >
       {pending ? '...' : text}
@@ -31,7 +31,7 @@ function DeleteBtn() {
   const { pending } = useFormStatus()
   return (
     <button type="submit" disabled={pending} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-      pending ? 'bg-red-900/20 text-red-500/50 cursor-not-allowed' : 'bg-red-900/30 text-red-400 hover:bg-red-900/50 border border-red-800/30'
+      pending ? 'bg-red-50 text-red-700 cursor-not-allowed' : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
     }`}>
       {pending ? 'Menghapus...' : 'Hapus Akun'}
     </button>
@@ -58,7 +58,7 @@ function PeranBtn({ text, turun }: { text: string, turun: boolean }) {
   const { pending } = useFormStatus()
   return (
     <button type="submit" disabled={pending} className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all border cursor-pointer bg-transparent ${
-      turun ? 'text-amber-500 border-amber-900/50 hover:bg-amber-900/20' : 'text-sky-400 border-sky-900/50 hover:bg-sky-900/20'
+      turun ? 'text-amber-800 border-amber-200 hover:bg-amber-100' : 'text-teal-700 border-teal-200 hover:bg-teal-100'
     }`}>
       {pending ? 'Memproses...' : text}
     </button>
