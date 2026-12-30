@@ -2,7 +2,6 @@ import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import AutoRefresh from '@/components/AutoRefresh'
 import KamarModalGrid from '@/components/KamarModalGrid'
 
 export default async function DashboardOperatorPage() {
@@ -91,7 +90,6 @@ export default async function DashboardOperatorPage() {
   return (
     <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-slate-950 font-sans text-slate-100 flex flex-col gap-6">
       
-      <AutoRefresh intervalMs={10000} />
 
       {/* HEADER UTAMA */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-slate-800 pb-5 gap-4">

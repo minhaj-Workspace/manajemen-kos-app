@@ -246,8 +246,8 @@ export default async function SettingPage() {
   const settingsList = await prisma.setting.findMany()
   const hotlineSetting = settingsList.find(s => s.key === 'hotline_darurat')?.value || ''
   const propertyNameSetting = settingsList.find(s => s.key === 'nama_properti')?.value || "Gau' Deceng Property"
-  const wifiSsidSetting = settingsList.find(s => s.key === 'wifi_ssid')?.value || 'KosApp_HighSpeed_VIP'
-  const wifiPasswordSetting = settingsList.find(s => s.key === 'wifi_password')?.value || 'JuaraBersama2026!'
+  const wifiSsidSetting = settingsList.find(s => s.key === 'wifi_ssid')?.value || ''
+  const wifiPasswordSetting = settingsList.find(s => s.key === 'wifi_password')?.value || ''
 
   const users = await prisma.user.findMany({
     include: { penghuni: { include: { kamar: true } } },
@@ -431,7 +431,7 @@ export default async function SettingPage() {
                 <input type="hidden" name="key" value="wifi_ssid" />
                 <label className="text-[10px] font-bold text-slate-500 uppercase">Wi-Fi SSID</label>
                 <div className="flex gap-2">
-                  <input type="text" name="value" defaultValue={wifiSsidSetting} required className="flex-1 bg-slate-950 border border-slate-800 text-white p-2 rounded-lg text-xs outline-none" />
+                  <input type="text" name="value" defaultValue={wifiSsidSetting} placeholder="Isi nama Wi-Fi" required className="flex-1 bg-slate-950 border border-slate-800 text-white p-2 rounded-lg text-xs outline-none" />
                   <SubmitSettingBtn />
                 </div>
               </form>
@@ -439,7 +439,7 @@ export default async function SettingPage() {
                 <input type="hidden" name="key" value="wifi_password" />
                 <label className="text-[10px] font-bold text-slate-500 uppercase">Wi-Fi Password</label>
                 <div className="flex gap-2">
-                  <input type="text" name="value" defaultValue={wifiPasswordSetting} required className="flex-1 bg-slate-950 border border-slate-800 text-white p-2 rounded-lg text-xs outline-none" />
+                  <input type="text" name="value" defaultValue={wifiPasswordSetting} placeholder="Isi password Wi-Fi" required className="flex-1 bg-slate-950 border border-slate-800 text-white p-2 rounded-lg text-xs outline-none" />
                   <SubmitSettingBtn />
                 </div>
               </form>

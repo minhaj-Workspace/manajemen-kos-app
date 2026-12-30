@@ -2,7 +2,6 @@ import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import AutoRefresh from '@/components/AutoRefresh'
 import { ActionButton, ConfirmForm } from '@/components/VerifikasiClientActions'
 import DocumentPreviewModal from '@/components/DocumentPreviewModal'
 
@@ -160,7 +159,6 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
 
   return (
     <main className="p-4 md:p-6 lg:p-8 min-h-screen bg-slate-950 font-sans text-slate-100 flex flex-col gap-6">
-      <AutoRefresh intervalMs={8000} />
 
       {/* HEADER HALAMAN */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-end border-b border-slate-800 pb-5 gap-4">

@@ -136,8 +136,8 @@ export default async function ProfilPenghuniPage() {
       key: { in: ['wifi_ssid', 'wifi_password'] }
     }
   })
-  const wifiSsid = settingsList.find(s => s.key === 'wifi_ssid')?.value || 'KosApp_HighSpeed_VIP'
-  const wifiPassword = settingsList.find(s => s.key === 'wifi_password')?.value || 'JuaraBersama2026!'
+  const wifiSsid = settingsList.find(s => s.key === 'wifi_ssid')?.value || 'Belum diatur'
+  const wifiPassword = settingsList.find(s => s.key === 'wifi_password')?.value || 'Belum diatur'
 
   return (
     <div style={{ padding: '24px 30px', fontFamily: 'sans-serif', backgroundColor: '#090d16', minHeight: '100vh', color: '#f8fafc', boxSizing: 'border-box' }}>

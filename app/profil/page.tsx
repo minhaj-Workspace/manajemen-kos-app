@@ -120,6 +120,10 @@ export default async function ProfilPenghuniPage() {
   if (!userData || !userData.penghuni) redirect('/')
   const penghuni = userData.penghuni
 
+  const wifi = await prisma.setting.findMany({ where: { key: { in: ['wifi_ssid', 'wifi_password'] } } })
+  const wifiSsid = wifi.find(s => s.key === 'wifi_ssid')?.value || 'Belum diatur'
+  const wifiPassword = wifi.find(s => s.key === 'wifi_password')?.value || 'Belum diatur'
+
   return (
     <div style={{ backgroundColor: '#090d16', color: '#f8fafc', minHeight: '100vh', padding: '30px', fontFamily: 'sans-serif', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -248,9 +252,9 @@ export default async function ProfilPenghuniPage() {
               </p>
               <div style={{ backgroundColor: '#090d16', border: '1px solid #0369a1', padding: '16px', borderRadius: '8px' }}>
                 <p style={{ margin: '0 0 4px 0', color: '#7dd3fc', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>SSID Jaringan</p>
-                <p style={{ margin: '0 0 12px 0', color: '#fff', fontSize: '16px', fontWeight: 'bold' }}>KosApp_HighSpeed</p>
+                <p style={{ margin: '0 0 12px 0', color: '#fff', fontSize: '16px', fontWeight: 'bold' }}>{wifiSsid}</p>
                 <p style={{ margin: '0 0 4px 0', color: '#7dd3fc', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Kata Sandi Saat Ini</p>
-                <p style={{ margin: 0, color: '#4ade80', fontSize: '16px', fontFamily: 'monospace', fontWeight: 'bold' }}>JuaraBersama2026!</p>
+                <p style={{ margin: 0, color: '#4ade80', fontSize: '16px', fontFamily: 'monospace', fontWeight: 'bold' }}>{wifiPassword}</p>
               </div>
             </div>
 
