@@ -183,13 +183,14 @@ async function approveKtpAction(formData: FormData) {
   'use server'
   await verifyAdminAccess()
   const reqId = parseInt(formData.get('reqId') as string, 10)
-  const penghuniId = parseInt(formData.get('penghuniId') as string, 10)
-  const fotoKtpBaru = formData.get('fotoKtpBaru') as string
+  if (!reqId) return
 
-  if (!reqId || !penghuniId || !fotoKtpBaru) return
+  // Diambil dari database, bukan dari isian formulir
+  const pengajuan = await prisma.persetujuanBerkas.findUnique({ where: { id: reqId } })
+  if (!pengajuan || pengajuan.status !== 'PENDING') return
 
   await prisma.$transaction([
-    prisma.penghuni.update({ where: { id: penghuniId }, data: { fotoKtp: fotoKtpBaru } }),
+    prisma.penghuni.update({ where: { id: pengajuan.penghuniId }, data: { fotoKtp: pengajuan.fotoKtpBaru } }),
     prisma.persetujuanBerkas.update({ where: { id: reqId }, data: { status: 'APPROVED' } })
   ])
   revalidatePath('/settings')
@@ -314,7 +315,6 @@ export default async function SettingPage() {
                     <form action={approveKtpAction} className="m-0">
                       <input type="hidden" name="reqId" value={req.id} />
                       <input type="hidden" name="penghuniId" value={req.penghuniId} />
-                      <input type="hidden" name="fotoKtpBaru" value={req.fotoKtpBaru} />
                       <button type="submit" className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">Setujui</button>
                     </form>
                     <form action={rejectKtpAction} className="m-0">

@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
+import { simpanBerkas } from '@/lib/berkas'
 import { penghuniSaya } from '@/lib/akses'
 import { revalidatePath } from 'next/cache'
 
@@ -20,10 +21,7 @@ export async function uploadBuktiBayarAction(formData: FormData) {
   }
 
   try {
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-    const base64String = buffer.toString('base64')
-    const fileDataUrl = `data:${file.type};base64,${base64String}`
+    const fileDataUrl = await simpanBerkas(file, 'bukti')
 
     // Hanya tagihan milik sendiri (atau kamar sendiri) yang belum lunas
     const hasil = await prisma.invoice.updateMany({

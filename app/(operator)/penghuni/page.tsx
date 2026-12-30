@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { simpanBerkas } from '@/lib/berkas'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
@@ -38,17 +39,14 @@ async function tambahPenghuniAction(formData: FormData) {
     const kamar = await prisma.kamar.findUnique({ where: { id: kamarId } })
     if (!kamar) return
 
-    // 2. Proses Konversi Berkas KTP ke Base64 (Aman untuk Cloud Server)
-    let ktpBase64ToSave = null
+    // 2. Simpan berkas KTP ke penyimpanan tertutup
+    let alamatKtp = null
     if (ktpfile && ktpfile.size > 0) {
       const MAX_SIZE = 2 * 1024 * 1024
       if (ktpfile.size > MAX_SIZE) {
         throw new Error('Gagal: Ukuran file KTP terlalu besar (Maksimal 2 MB)')
       }
-      const bytes = await ktpfile.arrayBuffer()
-      const buffer = Buffer.from(bytes)
-      const base64Flag = `data:${ktpfile.type};base64,`
-      ktpBase64ToSave = base64Flag + buffer.toString('base64')
+      alamatKtp = await simpanBerkas(ktpfile, 'ktp')
     }
 
     await prisma.$transaction(async (tx) => {
@@ -75,7 +73,7 @@ async function tambahPenghuniAction(formData: FormData) {
           userId: userIdToLink,
           kamarId: kamarId,
           isAkunUtama: isAkunUtama,
-          fotoKtp: ktpBase64ToSave 
+          fotoKtp: alamatKtp 
         }
       })
 

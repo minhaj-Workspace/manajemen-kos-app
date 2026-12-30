@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { simpanBerkas } from '@/lib/berkas'
 import { penghuniSaya, wajibPenghuni } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -16,17 +17,11 @@ async function uploadKtpAction(formData: FormData) {
   if (!file || file.size === 0) return
 
   try {
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-    const originalName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
-    const fileName = `ktp-${penghuniId}-${Date.now()}-${originalName}`
-    const filePath = path.join(process.cwd(), 'public', 'uploads', fileName)
-
-    await writeFile(filePath, buffer)
+    const alamatKtp = await simpanBerkas(file, 'ktp')
 
     await prisma.penghuni.update({
       where: { id: penghuniId },
-      data: { fotoKtp: `/uploads/${fileName}` }
+      data: { fotoKtp: alamatKtp }
     })
 
     revalidatePath('/portal-penghuni/profil')

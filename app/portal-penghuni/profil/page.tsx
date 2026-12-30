@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { simpanBerkas } from '@/lib/berkas'
 import { penghuniSaya, wajibPenghuni } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -26,11 +27,7 @@ async function ajukanPembaruanKtpAction(formData: FormData) {
   }
 
   try {
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-    const base64Flag = `data:${file.type};base64,`
-    const base64String = buffer.toString('base64')
-    const fileDataUrl = base64Flag + base64String
+    const fileDataUrl = await simpanBerkas(file, 'ktp')
 
     const penghuni = await prisma.penghuni.findUnique({ where: { id: penghuniId } })
 
