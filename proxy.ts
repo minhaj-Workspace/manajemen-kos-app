@@ -18,7 +18,8 @@ const RUTE_WAJIB_LOGIN = [
   '/tambah-tagihan',
   '/edit-kamar',
   '/pembayaran',
-  '/katalog-kamar',
+  // Daftar /katalog-kamar terbuka untuk umum, halaman di bawahnya (booking) tetap wajib login
+  '/katalog-kamar/',
 ]
 
 // Halaman/berkas yang tidak ikut aturan pengalihan peran

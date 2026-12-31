@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 
 export default function GlobalCommandMenu() {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const router = useRouter()
+  // Menu pengelola tidak boleh muncul di halaman yang dilihat tanpa login
+  const halamanUmum = ['/', '/katalog-kamar', '/login', '/register'].includes(usePathname())
 
   // Mendengarkan tombol Ctrl + K atau Cmd + K di keyboard
   useEffect(() => {
@@ -23,7 +25,7 @@ export default function GlobalCommandMenu() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  if (!isOpen) return null
+  if (!isOpen || halamanUmum) return null
 
   const handleNavigate = (path: string) => {
     setIsOpen(false)

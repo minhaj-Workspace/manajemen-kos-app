@@ -1,15 +1,16 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import BerandaUmum from '@/components/BerandaUmum'
 
 export default async function HomePage() {
   const cookieStore = await cookies()
   const userId = cookieStore.get('user_id')?.value
   const userRole = cookieStore.get('user_role')?.value
 
-  // Jika belum login, arahkan ke halaman login
+  // Pengunjung tanpa login melihat halaman umum kos
   if (!userId || !userRole) {
-    redirect('/login')
+    return <BerandaUmum />
   }
 
   // Normalisasi role ke uppercase untuk keselarasan dengan Enum Global
