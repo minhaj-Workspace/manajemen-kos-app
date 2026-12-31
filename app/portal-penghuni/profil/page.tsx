@@ -3,6 +3,7 @@ import { simpanBerkas } from '@/lib/berkas'
 import { penghuniSaya, wajibPenghuni } from '@/lib/akses'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import BelumPunyaKamar from '@/components/BelumPunyaKamar'
 import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
 import FormKtp from './FormKtp'
@@ -121,12 +122,17 @@ export default async function ProfilPenghuniPage() {
     where: { userId: parsedUserId },
     include: { kamar: true, user: true }
   })
-  if (!penghuni) redirect('/')
+  if (!penghuni) return <BelumPunyaKamar judul="Profil Saya" />
 
   const pengajuanAktif = await prisma.persetujuanBerkas.findFirst({
     where: { penghuniId: penghuni.id, status: 'PENDING' },
     orderBy: { createdAt: 'desc' }
   })
+
+  // Wi-Fi hanya untuk sewa yang sudah disetujui, bukan yang baru memesan
+  const sewaAktif = penghuni.kamarId
+    ? await prisma.kontrak.findFirst({ where: { penghuniId: penghuni.id, status: 'AKTIF' } })
+    : null
 
   const settingsList = await prisma.setting.findMany({
     where: {
@@ -256,12 +262,16 @@ export default async function ProfilPenghuniPage() {
           <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
             <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: '#067647' }}></div>
             <h2 style={{ fontSize: '15px', color: '#111827', margin: '0 0 16px 0', fontWeight: 'bold' }}>📶 Akses Jaringan Wi-Fi Khusus Penghuni</h2>
-            <div style={{ backgroundColor: '#f9fafb', border: '1px solid #abefc6', padding: '16px', borderRadius: '8px' }}>
-              <p style={{ margin: '0 0 2px 0', color: '#067647', fontSize: '11px', textTransform: 'uppercase', fontWeight: 'bold' }}>SSID Jaringan</p>
-              <p style={{ margin: '0 0 12px 0', color: '#111827', fontSize: '15px', fontWeight: 'bold' }}>{wifiSsid}</p>
-              <p style={{ margin: '0 0 2px 0', color: '#067647', fontSize: '11px', textTransform: 'uppercase', fontWeight: 'bold' }}>Kata Sandi Wi-Fi</p>
-              <p style={{ margin: 0, color: '#067647', fontSize: '15px', fontFamily: 'monospace', fontWeight: 'bold' }}>{wifiPassword}</p>
-            </div>
+            {sewaAktif ? (
+              <div style={{ backgroundColor: '#f9fafb', border: '1px solid #abefc6', padding: '16px', borderRadius: '8px' }}>
+                <p style={{ margin: '0 0 2px 0', color: '#067647', fontSize: '11px', textTransform: 'uppercase', fontWeight: 'bold' }}>SSID Jaringan</p>
+                <p style={{ margin: '0 0 12px 0', color: '#111827', fontSize: '15px', fontWeight: 'bold' }}>{wifiSsid}</p>
+                <p style={{ margin: '0 0 2px 0', color: '#067647', fontSize: '11px', textTransform: 'uppercase', fontWeight: 'bold' }}>Kata Sandi Wi-Fi</p>
+                <p style={{ margin: 0, color: '#067647', fontSize: '15px', fontFamily: 'monospace', fontWeight: 'bold' }}>{wifiPassword}</p>
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: '13px', color: '#4b5563' }}>Muncul setelah pembayaran pertama Anda disetujui pengelola.</p>
+            )}
           </div>
 
           {/* KOTAK 4: DOKUMEN IDENTITAS (KTP) */}

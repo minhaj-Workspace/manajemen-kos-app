@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import DaftarKamarTersedia from '@/components/DaftarKamarTersedia'
 
 export default async function PortalPenghuniBerandaPage() {
   const cookieStore = await cookies()
@@ -26,7 +27,8 @@ export default async function PortalPenghuniBerandaPage() {
     }
   })
 
-  if (!penghuni) redirect('/')
+  // Akun baru (atau sudah check-out) melihat daftar kamar, bukan dialihkan berputar-putar
+  if (!penghuni?.kamarId) return <DaftarKamarTersedia />
 
   const daftarInvoice = penghuni.kamar?.invoices || []
   const tagihanAktif = daftarInvoice.find(inv => inv.status !== 'LUNAS')

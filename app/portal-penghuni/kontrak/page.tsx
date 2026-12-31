@@ -18,35 +18,51 @@ async function prosesKontrakAction(formData: FormData) {
   const nik = formData.get('nik') as string
   const catatan = formData.get('catatan') as string
 
-  if (!durasiBulan) return
+  const nama = (formData.get('nama') as string | null)?.trim() ?? ''
+  const nomorHp = (formData.get('nomorHp') as string | null)?.trim() ?? ''
+  const kembali = (kode: string) => redirect(`/portal-penghuni/kontrak?galat=${kode}`)
 
+  if (!durasiBulan) kembali('data')
+
+  const penghuni = await prisma.penghuni.findUnique({
+    where: { userId },
+    include: { kontrak: { orderBy: { createdAt: 'desc' } }, kamar: true }
+  })
+
+  let kamarPilihan = null
+  if (mode === 'ONBOARDING') {
+    // Akun baru belum punya data penghuni: nama dan nomor WhatsApp wajib diisi
+    if (!penghuni && (!nama || !nomorHp)) kembali('data')
+    if (![1, 3, 6, 12].includes(durasiBulan)) kembali('data')
+    if (penghuni?.kamarId && penghuni.kontrak[0] && penghuni.kontrak[0].status !== 'SELESAI') kembali('sudah')
+    kamarPilihan = kamarId ? await prisma.kamar.findUnique({ where: { id: kamarId } }) : null
+    if (!kamarPilihan || kamarPilihan.status !== 'TERSEDIA') kembali('kamar')
+  } else if (!penghuni) {
+    kembali('data')
+  }
+
+  let berhasil = false
   try {
-    const penghuni = await prisma.penghuni.findUnique({
-      where: { userId },
-      include: { kontrak: true, kamar: true }
-    })
-
-    if (!penghuni) return
-
-    if (mode === 'ONBOARDING') {
-      if (!kamarId) return
-      const kamarPilihan = await prisma.kamar.findUnique({ where: { id: kamarId } })
-      if (!kamarPilihan || kamarPilihan.status !== 'TERSEDIA') return
-
+    if (mode === 'ONBOARDING' && kamarPilihan) {
       const nominalTagihan = kamarPilihan.harga * durasiBulan
 
       await prisma.$transaction(async (tx) => {
-        await tx.penghuni.update({
-          where: { id: penghuni.id },
-          data: { kamarId: kamarPilihan.id, nik: nik || penghuni.nik, isAkunUtama: true }
-        })
+        const isian = { kamarId: kamarPilihan.id, isAkunUtama: true }
+        const penyewa = penghuni
+          ? await tx.penghuni.update({
+              where: { id: penghuni.id },
+              data: { ...isian, nik: nik || penghuni.nik }
+            })
+          : await tx.penghuni.create({
+              data: { ...isian, userId, nama, nomorHp, nik: nik || null }
+            })
         await tx.kamar.update({
           where: { id: kamarPilihan.id },
           data: { status: 'BOOKING' }
         })
         const kontrakBaru = await tx.kontrak.create({
           data: {
-            penghuniId: penghuni.id,
+            penghuniId: penyewa.id,
             kamarId: kamarPilihan.id,
             durasiBulan,
             tanggalMulai: new Date(),
@@ -59,7 +75,7 @@ async function prosesKontrakAction(formData: FormData) {
         await tx.invoice.create({
           data: {
             kamarId: kamarPilihan.id,
-            penghuniId: penghuni.id,
+            penghuniId: penyewa.id,
             kontrakId: kontrakBaru.id,
             jumlah: nominalTagihan,
             jatuhTempo,
@@ -68,7 +84,7 @@ async function prosesKontrakAction(formData: FormData) {
           }
         })
       })
-    } else {
+    } else if (penghuni) {
       // MODE PERUBAHAN / PERPANJANGAN / PINDAH UNIT
       const targetKamarId = jenisPengajuan === 'PINDAH_KAMAR' && kamarId ? kamarId : penghuni.kamarId
       if (!targetKamarId) return
@@ -115,17 +131,31 @@ async function prosesKontrakAction(formData: FormData) {
 
     revalidatePath('/portal-penghuni/kontrak')
     revalidatePath('/portal-penghuni/keuangan')
+    berhasil = true
   } catch (error) {
     console.error('Gagal memproses aksi kontrak:', error)
   }
 
+  if (!berhasil) kembali('gagal')
   redirect('/portal-penghuni/keuangan')
 }
 
 // ==========================================
 // KOMPONEN UTAMA (ADAPTIVE UI)
 // ==========================================
-export default async function KontrakPenghuniPage() {
+const PESAN_GALAT: Record<string, string> = {
+  data: 'Isian belum lengkap. Periksa nama, nomor WhatsApp, kamar, dan durasi.',
+  kamar: 'Kamar itu sudah tidak tersedia. Silakan pilih kamar lain.',
+  sudah: 'Anda sudah punya kamar atau pengajuan yang berjalan.',
+  gagal: 'Pengajuan gagal disimpan. Silakan coba lagi.',
+}
+
+export default async function KontrakPenghuniPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ kamar?: string; galat?: string }>
+}) {
+  const { kamar: kamarDipilih, galat } = await searchParams
   const cookieStore = await cookies()
   const userId = cookieStore.get('user_id')?.value
   const userRole = cookieStore.get('user_role')?.value?.trim().toUpperCase()
@@ -141,13 +171,12 @@ export default async function KontrakPenghuniPage() {
     }
   })
 
-  if (!penghuni) redirect('/')
 
-  const daftarKontrak = penghuni.kontrak || []
+  const daftarKontrak = penghuni?.kontrak || []
   const kontrakAktif = daftarKontrak[0]
   
   // Penentu status adaptif standar industri
-  const belumPunyaKamar = !penghuni.kamarId || !kontrakAktif || kontrakAktif.status === 'SELESAI'
+  const belumPunyaKamar = !penghuni || !penghuni.kamarId || !kontrakAktif || kontrakAktif.status === 'SELESAI'
 
   // Ambil kamar tersedia secara real-time
   const kamarTersedia = await prisma.kamar.findMany({
@@ -172,12 +201,18 @@ export default async function KontrakPenghuniPage() {
           <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '4px 0 4px 0' }}>Manajemen Kontrak & Pilihan Unit</h1>
           <p style={{ color: '#4b5563', fontSize: '13px', margin: 0 }}>Kelola dokumen hukum hunian, pendaftaran unit mandiri, perpanjangan sewa, dan sinkronisasi finansial.</p>
         </div>
-        {penghuni.kamar && (
+        {penghuni?.kamar && (
           <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', color: '#067647', fontWeight: 'bold' }}>
             Unit Aktif: Kamar {penghuni.kamar.nomorKamar}
           </div>
         )}
       </div>
+
+      {galat && PESAN_GALAT[galat] && (
+        <p role="alert" style={{ backgroundColor: '#fef3f2', border: '1px solid #fecdca', color: '#b42318', borderRadius: '8px', padding: '12px 16px', fontSize: '13px' }}>
+          {PESAN_GALAT[galat]}
+        </p>
+      )}
 
       {/* KONDISI 1: BELUM PUNYA KAMAR / TENANT BARU (ONBOARDING MANDIRI) */}
       {belumPunyaKamar ? (
@@ -198,10 +233,23 @@ export default async function KontrakPenghuniPage() {
             <form action={prosesKontrakAction} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <input type="hidden" name="mode" value="ONBOARDING" />
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+              {!penghuni && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+                  <label style={{ fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>
+                    Nama Lengkap (sesuai KTP) *
+                    <input type="text" name="nama" required maxLength={100} autoComplete="name" style={{ display: 'block', marginTop: '6px', width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px' }} />
+                  </label>
+                  <label style={{ fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>
+                    Nomor WhatsApp *
+                    <input type="tel" name="nomorHp" required maxLength={20} autoComplete="tel" placeholder="081234567890" style={{ display: 'block', marginTop: '6px', width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px' }} />
+                  </label>
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Pilih Unit Kamar Tersedia *</label>
-                  <select name="kamarId" required style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
+                  <select name="kamarId" required defaultValue={kamarTersedia.some(k => String(k.id) === kamarDipilih) ? kamarDipilih : ''} style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
                     <option value="">-- Pilih Kamar Tersedia --</option>
                     {kamarTersedia.map(k => (
                       <option key={k.id} value={k.id}>
@@ -224,7 +272,7 @@ export default async function KontrakPenghuniPage() {
 
               <div>
                 <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Nomor Induk Kependudukan (NIK KTP)</label>
-                <input type="text" name="nik" defaultValue={penghuni.nik || ''} placeholder="Masukkan 16 digit NIK..." style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }} />
+                <input type="text" name="nik" defaultValue={penghuni?.nik || ''} placeholder="Masukkan 16 digit NIK..." style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }} />
               </div>
 
               <div>

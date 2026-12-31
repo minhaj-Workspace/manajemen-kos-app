@@ -1,14 +1,12 @@
 'use client' // Kita ubah menjadi Client Component untuk UX yang lebih baik (validasi & loading)
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 
 // (ASUMSI: Fungsi Server Action 'ajukanTiketAction' dan fungsi fetch data dipindahkan ke file terpisah, 
 // misalnya: app/portal-penghuni/bantuan/actions.ts, agar Client Component tetap bersih)
 import { ajukanTiketAction, getTiketPenghuni, getPenghuniData } from './actions'
 
 export default function BantuanPenghuniPage() {
-  const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
@@ -23,10 +21,7 @@ export default function BantuanPenghuniPage() {
     const fetchData = async () => {
       try {
         const dataPenghuni = await getPenghuniData()
-        if (!dataPenghuni) {
-            router.push('/')
-            return
-        }
+        if (!dataPenghuni) return
         setPenghuni(dataPenghuni)
 
         if (dataPenghuni.kamarId) {
@@ -40,7 +35,7 @@ export default function BantuanPenghuniPage() {
       }
     }
     fetchData()
-  }, [router])
+  }, [])
 
 
   // Validasi Client & Submit

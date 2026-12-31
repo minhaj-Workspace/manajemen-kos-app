@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import BelumPunyaKamar from '@/components/BelumPunyaKamar'
 import Link from 'next/link'
 import { FormUnggahBukti } from './FormUnggahBukti'
 
@@ -29,7 +30,7 @@ export default async function KeuanganPenghuniPage() {
     }
   })
   
-  if (!penghuni) redirect('/')
+  if (!penghuni) return <BelumPunyaKamar judul="Keuangan Saya" />
 
   const settingProperti = await prisma.setting.findUnique({ where: { key: 'nama_properti' } })
   const namaProperti = settingProperti?.value || 'Gau Deceng Property'

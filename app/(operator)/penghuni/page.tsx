@@ -53,9 +53,12 @@ async function tambahPenghuniAction(formData: FormData) {
     await prisma.$transaction(async (tx) => {
       let userIdToLink = null
 
-      if (isAkunUtama && email && passwordPlain) {
-        const existingUser = await tx.user.findUnique({ where: { email } })
-        if (!existingUser) {
+      if (isAkunUtama && email) {
+        const existingUser = await tx.user.findUnique({ where: { email }, include: { penghuni: true } })
+        if (existingUser) {
+          // Penyewa sudah mendaftar sendiri: hubungkan akunnya agar data kamarnya tampil
+          if (existingUser.role === 'TENANT' && !existingUser.penghuni) userIdToLink = existingUser.id
+        } else if (passwordPlain) {
           const hashedPassword = await bcrypt.hash(passwordPlain, 10)
           const newUser = await tx.user.create({
             data: { email, password: hashedPassword, role: 'TENANT' }

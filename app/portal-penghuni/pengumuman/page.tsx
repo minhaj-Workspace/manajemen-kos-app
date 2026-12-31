@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import BelumPunyaKamar from '@/components/BelumPunyaKamar'
 
 export default async function PengumumanPenghuniPage() {
   const cookieStore = await cookies()
@@ -16,7 +17,7 @@ export default async function PengumumanPenghuniPage() {
     include: { kamar: true }
   })
 
-  if (!penghuni) redirect('/')
+  if (!penghuni) return <BelumPunyaKamar judul="Papan Pengumuman" />
 
   // Ambil daftar pengumuman dari database (dengan fallback data jika tabel belum dimigrasi)
   let daftarPengumuman: any[] = []
