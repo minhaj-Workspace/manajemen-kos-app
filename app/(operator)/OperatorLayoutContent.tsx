@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import IkonMenu from '@/components/IkonMenu'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 
@@ -165,13 +166,13 @@ export default function OperatorLayoutContent({
 
         {/* DAFTAR MENU NAVIGASI */}
         <nav style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: '6px', flex: 1, overflowY: 'auto' }}>
-          <Link href="/dashboard-operator" style={getMenuStyle('/dashboard-operator')}><span className="titik-menu" />Dashboard</Link>
-          <Link href="/penghuni" style={getMenuStyle('/penghuni')}><span className="titik-menu" />Kelola Penghuni</Link>
-          <Link href="/edit-kamar" style={getMenuStyle('/edit-kamar')}><span className="titik-menu" />Manajemen Kamar</Link>
-          <Link href="/tagihan" style={getMenuStyle('/tagihan')}><span className="titik-menu" />Tagihan & Invoice</Link>
-          <Link href="/verifikasi" style={getMenuStyle('/verifikasi')}><span className="titik-menu" />Verifikasi Bayar</Link>
-          <Link href="/laporan-keuangan" style={getMenuStyle('/laporan-keuangan')}><span className="titik-menu" />Laporan Keuangan</Link>
-          <Link href="/maintenance" style={getMenuStyle('/maintenance')}><span className="titik-menu" />Maintenance</Link>
+          <Link href="/dashboard-operator" style={getMenuStyle('/dashboard-operator')}><IkonMenu nama="dashboard" />Dashboard</Link>
+          <Link href="/penghuni" style={getMenuStyle('/penghuni')}><IkonMenu nama="penghuni" />Kelola Penghuni</Link>
+          <Link href="/edit-kamar" style={getMenuStyle('/edit-kamar')}><IkonMenu nama="kamar" />Manajemen Kamar</Link>
+          <Link href="/tagihan" style={getMenuStyle('/tagihan')}><IkonMenu nama="tagihan" />Tagihan & Invoice</Link>
+          <Link href="/verifikasi" style={getMenuStyle('/verifikasi')}><IkonMenu nama="verifikasi" />Verifikasi Bayar</Link>
+          <Link href="/laporan-keuangan" style={getMenuStyle('/laporan-keuangan')}><IkonMenu nama="laporan" />Laporan Keuangan</Link>
+          <Link href="/maintenance" style={getMenuStyle('/maintenance')}><IkonMenu nama="maintenance" />Maintenance</Link>
         </nav>
 
         {/* PROFIL & POPUP DROPDOWN */}

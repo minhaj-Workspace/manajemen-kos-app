@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import IkonMenu, { type NamaIkon } from '@/components/IkonMenu'
 import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 
@@ -105,11 +106,11 @@ export default function PortalPenghuniLayout({
   }, [pathname])
 
   const navItems = [
-    { name: 'Dashboard', path: '/portal-penghuni' },
-    { name: 'Keuangan Saya', path: '/portal-penghuni/keuangan' },
-    { name: 'Kontrak Sewa', path: '/portal-penghuni/kontrak' },
-    { name: 'Lapor Bantuan', path: '/portal-penghuni/bantuan' },
-    { name: 'Papan Pengumuman', path: '/portal-penghuni/pengumuman' },
+    { name: 'Dashboard', path: '/portal-penghuni', ikon: 'dashboard' as NamaIkon },
+    { name: 'Keuangan Saya', path: '/portal-penghuni/keuangan', ikon: 'keuangan' as NamaIkon },
+    { name: 'Kontrak Sewa', path: '/portal-penghuni/kontrak', ikon: 'kontrak' as NamaIkon },
+    { name: 'Lapor Bantuan', path: '/portal-penghuni/bantuan', ikon: 'bantuan' as NamaIkon },
+    { name: 'Papan Pengumuman', path: '/portal-penghuni/pengumuman', ikon: 'pengumuman' as NamaIkon },
   ]
 
   const hotlineWa = nomorDarurat || '6280000000000'
@@ -207,7 +208,7 @@ export default function PortalPenghuniLayout({
                 border: `1px solid ${isActive ? '#e6f4f1' : 'transparent'}`,
                 transition: 'all 0.2s'
               }}>
-                <span className="titik-menu" />
+                <IkonMenu nama={item.ikon} />
                 {item.name}
               </Link>
             )
