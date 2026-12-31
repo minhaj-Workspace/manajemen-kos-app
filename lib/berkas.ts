@@ -24,7 +24,7 @@ function alamat(jalur: string) {
   }
 }
 
-export async function simpanBerkas(file: File, folder: 'ktp' | 'bukti') {
+export async function simpanBerkas(file: File, folder: 'ktp' | 'bukti' | 'kamar') {
   const akhiran = Object.keys(JENIS_BERKAS).find((k) => JENIS_BERKAS[k] === file.type)
   if (!akhiran) throw new Error(`Jenis berkas tidak didukung: ${file.type}`)
 

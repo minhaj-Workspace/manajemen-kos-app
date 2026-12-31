@@ -4,6 +4,10 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import SubmitKamarButton from '@/components/SubmitKamarButton'
+import IsianTambahanKamar from '@/components/IsianTambahanKamar'
+import { wajibPengelola } from '@/lib/akses'
+import { bacaIsianKamar, simpanFotoKamar } from '@/lib/isianKamar'
+import { STATUS_TIDAK_DISEWAKAN } from '@/lib/kamar'
 
 // ==========================================
 // SERVER ACTION (Aman & Tervalidasi)
@@ -12,63 +16,45 @@ async function editKamarAction(formData: FormData) {
   'use server'
 
   // 1. Validasi Keamanan: Cek otoritas langsung di dalam Action
-  const cookieStore = await cookies()
-  const userRole = cookieStore.get('user_role')?.value?.trim().toLowerCase()
+  await wajibPengelola()
 
-  if (userRole !== 'operator' && userRole !== 'owner') {
-    throw new Error('Akses ditolak: Anda tidak memiliki otoritas untuk mengubah data.')
+  const id = parseInt(String(formData.get('id')), 10)
+  const data = bacaIsianKamar(formData)
+
+  if (isNaN(id) || !data.nomorKamar) {
+    throw new Error('Validasi gagal: ID atau Nomor Kamar tidak valid.')
   }
 
-  // 2. Validasi Input: Cegah Error 500 (NaN) dari input yang tidak valid
-  const rawId = formData.get('id') as string
-  const id = parseInt(rawId)
-  
-  const nomorKamar = formData.get('nomorKamar') as string
-  const tipe = formData.get('tipe') as string
-  const status = formData.get('status') as string
-
-  // PERBAIKAN: Mengambil input harga berbasis teks (titik) dan mengubahnya murni menjadi angka
-  const hargaRaw = formData.get('harga') as string
-  const harga = parseInt(hargaRaw.replace(/[^0-9]/g, ''), 10) || 0
-
-  const hargaTertibRaw = formData.get('hargaTertib') as string
-  const hargaTertib = parseInt(hargaTertibRaw.replace(/[^0-9]/g, ''), 10) || 0
-
-  const hargaHarianRaw = formData.get('hargaHarian') as string
-  const hargaHarian = parseInt(hargaHarianRaw.replace(/[^0-9]/g, ''), 10) || 0
-
-  if (isNaN(id) || isNaN(harga)) {
-    throw new Error('Validasi gagal: ID atau Harga Dasar tidak valid.')
+  // Kamar yang masih ada penghuninya tidak boleh ditandai tidak disewakan
+  if (STATUS_TIDAK_DISEWAKAN.includes(data.status)) {
+    const jumlah = await prisma.penghuni.count({ where: { kamarId: id } })
+    if (jumlah > 0) redirect(`/edit-kamar/${id}?pesan=berpenghuni`)
   }
 
+  let gagal = false
   try {
-    // 3. Eksekusi Database yang dilindungi try-catch
-    await prisma.kamar.update({
-      where: { id },
-      data: { 
-        nomorKamar, 
-        tipe, 
-        harga, 
-        hargaTertib, // Fitur Baru
-        hargaHarian, // Fitur Baru
-        // PERBAIKAN: Memaksa format teks menjadi kapital sesuai Enum di database
-        status: (status ? status.toUpperCase() : 'TERSEDIA') as 'TERSEDIA' | 'BOOKING' | 'TERISI'
-      },
-    })
+    const foto = await simpanFotoKamar(formData)
+    // Tanpa foto baru, foto lama tetap dipakai
+    await prisma.kamar.update({ where: { id }, data: { ...data, ...(foto ? { foto } : {}) } })
   } catch (error) {
     console.error("Database Update Error:", error)
-    throw new Error('Gagal memperbarui data di database.')
+    gagal = true
   }
+  if (gagal) redirect(`/edit-kamar/${id}?pesan=gagal`)
 
   // 4. Hapus Cache Lama: Pastikan pengguna melihat data terbaru
   revalidatePath('/edit-kamar')
-  redirect('/edit-kamar')
+  redirect('/edit-kamar?pesan=tersimpan')
 }
 
 // ==========================================
 // KOMPONEN HALAMAN (Mobile-First dengan Tailwind)
 // ==========================================
-export default async function EditKamarPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditKamarPage({ params, searchParams }: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ pesan?: string }>
+}) {
+  const { pesan } = await searchParams
   // Proteksi Tampilan Halaman
   const cookieStore = await cookies()
   const userRole = cookieStore.get('user_role')?.value?.trim().toLowerCase()
@@ -115,8 +101,18 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
     )
   }
 
+  const semua = await prisma.kamar.findMany({ select: { fasilitas: true } })
+  const fasilitasTersimpan = [...new Set(semua.flatMap((k) => k.fasilitas))]
+
   return (
     <main className="p-4 md:p-8 max-w-2xl mx-auto text-gray-900">
+      {pesan && (
+        <p role="alert" className="mb-4 p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm font-bold">
+          {pesan === 'berpenghuni'
+            ? 'Kamar ini masih ada penghuninya, jadi belum bisa ditandai Dalam Perbaikan atau Segera Tersedia.'
+            : 'Perubahan gagal disimpan. Periksa nomor kamar (tidak boleh sama) lalu coba lagi.'}
+        </p>
+      )}
       
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
         <h1 className="text-2xl font-bold m-0">✏️ Edit Data Kamar</h1>
@@ -141,17 +137,6 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
             name="nomorKamar" 
             required 
             defaultValue={kamar.nomorKamar}
-            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all"
-          />
-        </div>
-
-        <div>
-          <label className="block mb-2 font-semibold text-sm text-gray-600">Tipe Kamar</label>
-          <input 
-            type="text" 
-            name="tipe" 
-            required 
-            defaultValue={kamar.tipe}
             className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all"
           />
         </div>
@@ -188,18 +173,15 @@ export default async function EditKamarPage({ params }: { params: Promise<{ id: 
           />
         </div>
 
-        <div className="pt-2 border-t border-gray-300">
-          <label className="block mb-2 font-semibold text-sm text-gray-600">Status</label>
-          <select 
-            name="status" 
-            defaultValue={kamar.status}
-            className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-teal-600 focus:outline-none transition-all appearance-none"
-          >
-            <option value="TERSEDIA">Tersedia</option>
-            <option value="BOOKING">Booking</option>
-            <option value="TERISI">Terisi</option>
-          </select>
-        </div>
+        <IsianTambahanKamar
+          tipe={kamar.tipe}
+          status={kamar.status}
+          fasilitas={kamar.fasilitas}
+          fasilitasTersimpan={fasilitasTersimpan}
+        />
+        {kamar.foto && (
+          <img src={kamar.foto} alt="Foto kamar sekarang" className="w-48 rounded-lg border border-gray-200" />
+        )}
 
         <div className="pt-2">
           <SubmitKamarButton />

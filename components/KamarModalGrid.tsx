@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { infoStatus } from '@/lib/kamar'
 
 interface Penghuni {
   id: number
@@ -17,6 +18,8 @@ interface Kamar {
   tipe: string
   harga: number
   status: string
+  fasilitas: string[]
+  foto: string | null
   penghuni: Penghuni[]
 }
 
@@ -60,13 +63,9 @@ export default function KamarModalGrid({ daftarKamar }: { daftarKamar: Kamar[] }
 
               <div className="text-right shrink-0 flex flex-col items-end gap-1">
                 <div
-                  className={`px-2.5 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider border ${
-                    isTerisi
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-white text-gray-600 border-gray-200'
-                  }`}
+                  className={`px-2.5 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider border ${infoStatus(kamar.status).warna}`}
                 >
-                  {kamar.status}
+                  {infoStatus(kamar.status).label}
                 </div>
 
                 {isTerisi && (
@@ -109,13 +108,23 @@ export default function KamarModalGrid({ daftarKamar }: { daftarKamar: Kamar[] }
               </div>
               <div className="bg-gray-50 border border-gray-200 p-3.5 rounded-xl">
                 <span className="text-[10px] font-bold uppercase text-gray-600 block mb-1">Status Hunian</span>
-                <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                  selectedKamar.status === 'TERISI' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-white text-gray-600 border border-gray-200'
-                }`}>
-                  {selectedKamar.status}
+                <span className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold uppercase ${infoStatus(selectedKamar.status).warna}`}>
+                  {infoStatus(selectedKamar.status).label}
                 </span>
               </div>
             </div>
+
+            {selectedKamar.foto && (
+              <img src={selectedKamar.foto} alt={`Foto kamar ${selectedKamar.nomorKamar}`} className="w-full max-h-64 object-cover rounded-xl border border-gray-200" />
+            )}
+
+            {selectedKamar.fasilitas.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5">
+                {selectedKamar.fasilitas.map((f) => (
+                  <li key={f} className="px-2 py-1 bg-gray-50 border border-gray-200 rounded text-xs text-gray-700">{f}</li>
+                ))}
+              </ul>
+            )}
 
             {/* Section Penghuni Unit */}
             <div>

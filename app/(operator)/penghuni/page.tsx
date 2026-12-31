@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import bcrypt from 'bcryptjs'
 import { SubmitPenghuniBtn, CheckoutForm } from '@/components/PenghuniClientActions'
+import { infoStatus, STATUS_TIDAK_DISEWAKAN } from '@/lib/kamar'
 
 // ==========================================
 // SERVER ACTIONS (Base64 Database Storage & Validasi Maks 2 MB)
@@ -37,7 +38,7 @@ async function tambahPenghuniAction(formData: FormData) {
   
   try {
     const kamar = await prisma.kamar.findUnique({ where: { id: kamarId } })
-    if (!kamar) return
+    if (!kamar || STATUS_TIDAK_DISEWAKAN.includes(kamar.status)) return
 
     // 2. Simpan berkas KTP ke penyimpanan tertutup
     let alamatKtp = null
@@ -190,6 +191,7 @@ export default async function KelolaPenghuniPage() {
   if (userRole !== 'operator' && userRole !== 'owner') redirect('/')
 
   const semuaKamar = await prisma.kamar.findMany({
+    where: { status: { in: ['TERSEDIA', 'BOOKING', 'TERISI'] } },
     orderBy: { nomorKamar: 'asc' }
   })
 
@@ -294,7 +296,7 @@ export default async function KelolaPenghuniPage() {
                   <option value="">-- Pilih Kamar --</option>
                   {semuaKamar.map(k => (
                     <option key={k.id} value={k.id}>
-                      Kamar {k.nomorKamar} ({k.tipe}) - Status: {k.status}
+                      Kamar {k.nomorKamar} ({k.tipe}) - Status: {infoStatus(k.status).label}
                     </option>
                   ))}
                 </select>

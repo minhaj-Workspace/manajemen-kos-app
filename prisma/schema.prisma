@@ -19,6 +19,8 @@ enum StatusKamar {
   TERSEDIA
   BOOKING
   TERISI
+  PERBAIKAN
+  SEGERA
 }
 
 enum StatusKontrak {
@@ -78,6 +80,8 @@ model Kamar {
   hargaHarian    Float?      // Harga Opsi Harian - Opsional
   
   status         StatusKamar @default(TERSEDIA) 
+  fasilitas      String[]    @default([])
+  foto           String?     // alamat /api/berkas/kamar/...
   
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @default(now()) @updatedAt

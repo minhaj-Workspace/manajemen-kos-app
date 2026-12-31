@@ -4,6 +4,10 @@ import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { AddKamarButton, DeleteKamarForm } from '@/components/KamarClientActions'
+import IsianTambahanKamar from '@/components/IsianTambahanKamar'
+import { wajibPengelola } from '@/lib/akses'
+import { bacaIsianKamar, simpanFotoKamar } from '@/lib/isianKamar'
+import { infoStatus } from '@/lib/kamar'
 
 // ==========================================
 // SERVER ACTIONS (Aman & Anti-Crash)
@@ -12,41 +16,27 @@ async function tambahKamarAction(formData: FormData) {
   'use server'
   
   // 1. Proteksi Keamanan Lapis Server
-  const cookieStore = await cookies()
-  const userRole = cookieStore.get('user_role')?.value?.trim().toLowerCase()
-  if (userRole !== 'operator' && userRole !== 'owner') throw new Error('Akses ditolak')
+  await wajibPengelola()
 
-  const nomorKamar = formData.get('nomorKamar') as string
-  const tipe = formData.get('tipe') as string
-  const status = formData.get('status') as string 
+  const data = bacaIsianKamar(formData)
+  if (!data.nomorKamar) return
 
-  // PERBAIKAN: Mengizinkan input dengan titik (600.000) dan membersihkannya menjadi angka murni (600000)
-  const hargaRaw = formData.get('harga') as string
-  const harga = parseInt(hargaRaw.replace(/[^0-9]/g, ''), 10) || 0
-
-  const hargaTertibRaw = formData.get('hargaTertib') as string
-  const hargaTertib = parseInt(hargaTertibRaw.replace(/[^0-9]/g, ''), 10) || 0
-
-  const hargaHarianRaw = formData.get('hargaHarian') as string
-  const hargaHarian = parseInt(hargaHarianRaw.replace(/[^0-9]/g, ''), 10) || 0
-
-  if (!nomorKamar) return
-
+  let pesan = 'tersimpan'
   try {
-    await prisma.kamar.create({
-      data: {
-        nomorKamar,
-        tipe: tipe || 'Standar',
-        harga,
-        hargaTertib, // Fitur Baru: Fleksibilitas diskon
-        hargaHarian, // Fitur Baru: Opsi sewa harian
-        status: (status ? status.toUpperCase() : 'TERSEDIA') as 'TERSEDIA' | 'BOOKING' | 'TERISI'
-      }
-    })
-    revalidatePath('/edit-kamar')
+    const sudahAda = await prisma.kamar.findUnique({ where: { nomorKamar: data.nomorKamar } })
+    if (sudahAda) {
+      pesan = 'ganda'
+    } else {
+      const foto = await simpanFotoKamar(formData)
+      await prisma.kamar.create({ data: { ...data, foto } })
+    }
   } catch (error) {
     console.error("Gagal menambah kamar:", error)
+    pesan = 'gagal'
   }
+
+  revalidatePath('/edit-kamar')
+  redirect(`/edit-kamar?pesan=${pesan}`)
 }
 
 async function hapusKamarAction(formData: FormData) {
@@ -80,7 +70,14 @@ async function hapusKamarAction(formData: FormData) {
 // ==========================================
 // KOMPONEN HALAMAN (Mobile-First Card Layout)
 // ==========================================
-export default async function DaftarKamarPage() {
+const PESAN: Record<string, string> = {
+  tersimpan: 'Kamar berhasil disimpan.',
+  ganda: 'Nomor kamar itu sudah ada. Kamar tidak disimpan.',
+  gagal: 'Kamar gagal disimpan. Coba lagi.',
+}
+
+export default async function DaftarKamarPage({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
+  const { pesan } = await searchParams
   const cookieStore = await cookies()
   const userRole = cookieStore.get('user_role')?.value?.trim().toLowerCase()
 
@@ -92,6 +89,8 @@ export default async function DaftarKamarPage() {
     include: { penghuni: true },
     orderBy: { nomorKamar: 'asc' }
   })
+
+  const fasilitasTersimpan = [...new Set(daftarKamar.flatMap((k) => k.fasilitas))]
 
   return (
     <main className="p-4 md:p-8 min-h-screen bg-gray-50 text-gray-900">
@@ -109,6 +108,12 @@ export default async function DaftarKamarPage() {
         </p>
       </div>
 
+      {pesan && PESAN[pesan] && (
+        <p role="status" className={`mb-4 p-3 rounded-lg border text-sm font-bold ${pesan === 'tersimpan' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+          {PESAN[pesan]}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         
         {/* Kolom Kiri: Daftar Kamar */}
@@ -117,68 +122,64 @@ export default async function DaftarKamarPage() {
             📋 Daftar Unit Kamar
           </h2>
 
-          <div className="flex flex-col gap-3">
+          <p className="text-xs text-gray-600 mb-3">Klik kartu untuk melihat semua informasi.</p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
             {daftarKamar.map((kamar) => {
-              const isTerisi = kamar.status.toLowerCase() === 'terisi' || kamar.penghuni.length > 0;
-              
-              const hargaNormal = kamar.harga || 0;
-              // Mengambil harga tertib dari database, jika kosong baru dikalkulasi default
-              const hargaTertib = kamar.hargaTertib || (hargaNormal > 50000 ? hargaNormal - 50000 : hargaNormal);
-              const hargaHarian = kamar.hargaHarian || 0;
-              
+              const status = infoStatus(kamar.status)
+              const rupiah = (n: number | null) => (n ? `Rp ${n.toLocaleString('id-ID')}` : null)
+
               return (
-                <div 
-                  key={kamar.id} 
-                  className="flex flex-col md:flex-row justify-between p-4 bg-gray-50 border border-gray-200 rounded-lg gap-4 md:items-center hover:border-gray-300 transition-colors"
-                >
-                  {/* Info Kamar */}
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-bold text-lg text-gray-900">Kamar {kamar.nomorKamar}</h3>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                        isTerisi ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}>
-                        {kamar.status}
-                      </span>
+                <details key={kamar.id} className="bg-gray-50 border border-gray-200 rounded-lg overflow-hidden open:sm:col-span-2 open:border-teal-200">
+                  <summary className="cursor-pointer list-none">
+                    {kamar.foto ? (
+                      <img src={kamar.foto} alt={`Foto kamar ${kamar.nomorKamar}`} loading="lazy" className="w-full h-36 object-cover" />
+                    ) : (
+                      <div className="w-full h-36 bg-gray-100 flex items-center justify-center text-xs text-gray-600">Belum ada foto</div>
+                    )}
+                    <div className="p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-bold text-lg text-gray-900">Kamar {kamar.nomorKamar}</h3>
+                        <span className={`px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider ${status.warna}`}>
+                          {status.label}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-600">{kamar.tipe}</p>
+                      <p className="text-sm font-bold text-emerald-700">{rupiah(kamar.harga) ?? 'Rp 0'} <span className="font-normal text-gray-600">/ bulan</span></p>
                     </div>
-                    
-                    <p className="text-sm text-gray-600 mb-2">
-                      {kamar.tipe} 
-                    </p>
+                  </summary>
 
-                    {/* Tampilan Grid Fleksibel: Dasar, Tertib, Harian */}
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                      <div className="bg-gray-50 border border-gray-200 p-2 rounded">
-                        <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-0.5">Bulan 1 (Dasar)</p>
-                        <p className="text-sm text-gray-900 font-medium">Rp {hargaNormal.toLocaleString('id-ID')}</p>
-                      </div>
-                      <div className="bg-gray-50 border border-gray-200 p-2 rounded">
-                        <p className="text-[10px] text-emerald-700 uppercase tracking-wider mb-0.5">Bulan 2+ (Tertib)</p>
-                        <p className="text-sm text-emerald-700 font-medium">Rp {hargaTertib.toLocaleString('id-ID')}</p>
-                      </div>
-                      <div className="bg-gray-50 border border-gray-200 p-2 rounded col-span-2 md:col-span-1">
-                        <p className="text-[10px] text-amber-800 uppercase tracking-wider mb-0.5">Opsi Harian</p>
-                        <p className="text-sm text-amber-800 font-medium">{hargaHarian > 0 ? `Rp ${hargaHarian.toLocaleString('id-ID')}` : 'Tidak Aktif'}</p>
-                      </div>
+                  <div className="border-t border-gray-200 p-3 flex flex-col gap-3 text-sm">
+                    <div>
+                      <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-1">Fasilitas</p>
+                      {kamar.fasilitas.length > 0 ? (
+                        <ul className="flex flex-wrap gap-1.5">
+                          {kamar.fasilitas.map((f) => (
+                            <li key={f} className="px-2 py-1 bg-white border border-gray-200 rounded text-xs">{f}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-gray-600">Belum diisi. Tekan Edit untuk menambahkan.</p>
+                      )}
+                    </div>
+                    <p>Bulan 1 (Dasar): <b>{rupiah(kamar.harga) ?? 'Rp 0'}</b></p>
+                    <p>Bulan 2+ (Tertib): <b>{rupiah(kamar.hargaTertib) ?? 'Tidak ada'}</b></p>
+                    <p>Harian: <b>{rupiah(kamar.hargaHarian) ?? 'Tidak aktif'}</b></p>
+                    <p>Penghuni: <b>{kamar.penghuni.map((p) => p.nama).join(', ') || 'Kosong'}</b></p>
+
+                    <div className="flex gap-2 pt-2 border-t border-gray-200">
+                      <Link href={`/edit-kamar/${kamar.id}`} className="flex-1 text-center bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded text-xs font-bold">
+                        Edit
+                      </Link>
+                      <DeleteKamarForm id={kamar.id} hapusAction={hapusKamarAction} />
                     </div>
                   </div>
-
-                  {/* Tombol Aksi */}
-                  <div className="flex flex-row md:flex-col items-center justify-end gap-2 w-full md:w-auto mt-2 md:mt-0 pt-3 md:pt-0 border-t border-gray-200 md:border-none">
-                    <Link 
-                      href={`/edit-kamar/${kamar.id}`}
-                      className="w-full text-center bg-teal-700/80 hover:bg-teal-800 text-white px-4 py-2 rounded text-xs font-bold transition-all shadow-lg shadow-gray-900/5"
-                    >
-                      Edit
-                    </Link>
-                    <DeleteKamarForm id={kamar.id} hapusAction={hapusKamarAction} />
-                  </div>
-                </div>
+                </details>
               )
             })}
 
             {daftarKamar.length === 0 && (
-              <div className="text-center p-8 text-gray-600 border border-dashed border-gray-300 rounded-lg">
+              <div className="text-center p-8 text-gray-600 border border-dashed border-gray-300 rounded-lg sm:col-span-2">
                 Belum ada data kamar terdaftar di sistem.
               </div>
             )}
@@ -186,7 +187,7 @@ export default async function DaftarKamarPage() {
         </div>
 
         {/* Kolom Kanan: Form Tambah Kamar */}
-        <div className="bg-white border border-gray-200 rounded-xl p-4 md:p-6 shadow-xl sticky top-6">
+        <div className="bg-white border border-gray-200 rounded-xl p-4 md:p-6 shadow-xl">
           <h2 className="text-lg font-bold text-gray-900 mb-4 pb-3 border-b border-gray-200">
             ➕ Tambah Unit Baru
           </h2>
@@ -203,15 +204,7 @@ export default async function DaftarKamarPage() {
               />
             </div>
             
-            <div>
-              <label className="block text-xs font-bold text-gray-600 mb-2">Tipe / Fasilitas</label>
-              <input 
-                type="text" 
-                name="tipe" 
-                placeholder="Contoh: AC / Deluxe" 
-                className="w-full p-3 bg-gray-50 border border-gray-300 text-gray-900 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
-              />
-            </div>
+            <IsianTambahanKamar fasilitasTersimpan={fasilitasTersimpan} />
             
             <div className="border-t border-gray-200 pt-3">
               <label className="block text-xs font-bold text-gray-600 mb-2">Harga Dasar (Bulan 1)</label>
