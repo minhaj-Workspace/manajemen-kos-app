@@ -231,7 +231,7 @@ export default async function TagihanPage({ searchParams }: PageProps) {
           <p className="text-sm text-gray-600 m-0">
             {keyword
               ? `Hasil pencarian untuk: "${keyword}"`
-              : `Tagihan dibuat per bulan. Diskon Sewa berlaku mulai bulan ke-${mulaiDiskon} (ubah di Pengaturan).`}
+              : `Tagihan dibuat per bulan. Diskon Sewa berlaku mulai bulan ke-${mulaiDiskon} (diatur di Manajemen Kamar).`}
           </p>
         </div>
         {keyword && (

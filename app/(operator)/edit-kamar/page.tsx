@@ -5,10 +5,10 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { AddKamarButton, DeleteKamarForm } from '@/components/KamarClientActions'
 import IsianTambahanKamar from '@/components/IsianTambahanKamar'
-import { wajibPengelola } from '@/lib/akses'
+import { ambilSesi, wajibOwner, wajibPengelola } from '@/lib/akses'
 import { bacaIsianKamar, simpanFotoKamar } from '@/lib/isianKamar'
 import { infoStatus } from '@/lib/kamar'
-import { ambilBulanMulaiDiskon } from '@/lib/tagihan'
+import { ambilBulanMulaiDiskon, bacaBulanMulaiDiskon, KUNCI_DISKON_MULAI_BULAN } from '@/lib/tagihan'
 
 // ==========================================
 // SERVER ACTIONS (Aman & Anti-Crash)
@@ -38,6 +38,23 @@ async function tambahKamarAction(formData: FormData) {
 
   revalidatePath('/edit-kamar')
   redirect(`/edit-kamar?pesan=${pesan}`)
+}
+
+// Aturan Diskon Sewa berlaku untuk semua kamar dan hanya diubah oleh Owner
+async function simpanBulanDiskonAction(formData: FormData) {
+  'use server'
+  await wajibOwner()
+  const value = String(bacaBulanMulaiDiskon(String(formData.get('bulanMulai') || '')))
+  await prisma.setting.upsert({
+    where: { key: KUNCI_DISKON_MULAI_BULAN },
+    update: { value },
+    create: { key: KUNCI_DISKON_MULAI_BULAN, value },
+  })
+  revalidatePath('/edit-kamar')
+  revalidatePath('/tagihan')
+  revalidatePath('/penghuni')
+  revalidatePath('/portal-penghuni', 'layout')
+  redirect('/edit-kamar?pesan=diskon')
 }
 
 async function hapusKamarAction(formData: FormData) {
@@ -75,6 +92,7 @@ const PESAN: Record<string, string> = {
   tersimpan: 'Kamar berhasil disimpan.',
   ganda: 'Nomor kamar itu sudah ada. Kamar tidak disimpan.',
   gagal: 'Kamar gagal disimpan. Coba lagi.',
+  diskon: 'Aturan Diskon Sewa berhasil disimpan.',
 }
 
 export default async function DaftarKamarPage({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
@@ -85,6 +103,8 @@ export default async function DaftarKamarPage({ searchParams }: { searchParams: 
   if (userRole !== 'operator' && userRole !== 'owner') {
     redirect('/')
   }
+
+  const adalahOwner = (await ambilSesi())?.role === 'OWNER'
 
   const [daftarKamar, mulaiDiskon] = await Promise.all([
     prisma.kamar.findMany({
@@ -113,10 +133,34 @@ export default async function DaftarKamarPage({ searchParams }: { searchParams: 
       </div>
 
       {pesan && PESAN[pesan] && (
-        <p role="status" className={`mb-4 p-3 rounded-lg border text-sm font-bold ${pesan === 'tersimpan' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+        <p role="status" className={`mb-4 p-3 rounded-lg border text-sm font-bold ${pesan === 'tersimpan' || pesan === 'diskon' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
           {PESAN[pesan]}
         </p>
       )}
+
+      {/* Aturan Diskon Sewa (berlaku untuk semua kamar) */}
+      <div className="mb-6 bg-white border border-gray-200 rounded-xl p-4 md:p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-bold text-gray-900 m-0">🏷️ Aturan Diskon Sewa</h2>
+          <p className="text-xs text-gray-600 m-0 mt-1">
+            Berlaku untuk semua kamar, mulai bulan ke-{mulaiDiskon}. Harga diskonnya diisi di tiap kamar.
+            Tagihan yang sudah terbit tidak berubah.
+          </p>
+        </div>
+        {adalahOwner ? (
+          <form action={simpanBulanDiskonAction} className="flex items-end gap-2 shrink-0">
+            <label className="text-xs font-bold text-gray-600">
+              Mulai bulan ke-
+              <input type="number" name="bulanMulai" min={1} max={60} required key={mulaiDiskon} defaultValue={mulaiDiskon} className="block mt-1 w-24 bg-gray-50 border border-gray-200 text-gray-900 p-2 rounded-lg text-sm outline-none focus:ring-1 focus:ring-teal-600" />
+            </label>
+            <button type="submit" className="bg-teal-700 hover:bg-teal-800 text-white font-bold py-2 px-4 rounded-lg text-sm cursor-pointer">
+              Simpan
+            </button>
+          </form>
+        ) : (
+          <p className="text-xs text-gray-600 italic m-0 shrink-0">Hanya Owner yang bisa mengubah.</p>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         

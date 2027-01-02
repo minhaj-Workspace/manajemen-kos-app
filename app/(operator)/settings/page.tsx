@@ -6,7 +6,6 @@ import bcrypt from 'bcryptjs'
 import { SubmitSettingBtn, DeleteUserForm, UbahPeranForm } from '@/components/SettingsClientActions'
 import { ambilSesi, wajibPengelola, wajibOwner } from '@/lib/akses'
 import { INFO_KOS_BAWAAN } from '@/lib/infoKos'
-import { bacaBulanMulaiDiskon, KUNCI_DISKON_MULAI_BULAN } from '@/lib/tagihan'
 
 // ==========================================
 // ENTERPRISE SERVER ACTIONS (SANGAT AMAN & VERCEL READY)
@@ -26,16 +25,12 @@ const KUNCI_PENGATURAN = new Set([
   'aturan_kos',
   'wifi_ssid',
   'wifi_password',
-  KUNCI_DISKON_MULAI_BULAN,
 ])
 
 function segarkanHalamanInfoKos() {
   revalidatePath('/settings')
   revalidatePath('/')
   revalidatePath('/katalog-kamar')
-  revalidatePath('/edit-kamar')
-  revalidatePath('/tagihan')
-  revalidatePath('/penghuni')
   revalidatePath('/portal-penghuni', 'layout')
 }
 
@@ -43,11 +38,8 @@ async function updateSettingAction(formData: FormData) {
   'use server'
   await wajibPengelola()
   const key = String(formData.get('key') || '').trim()
-  let value = String(formData.get('value') || '').trim()
+  const value = String(formData.get('value') || '').trim()
   if (!KUNCI_PENGATURAN.has(key)) return
-  if (key === KUNCI_DISKON_MULAI_BULAN) {
-    value = String(bacaBulanMulaiDiskon(value))
-  }
   await prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
   segarkanHalamanInfoKos()
   redirect('/settings?pesan=tersimpan')
@@ -301,9 +293,6 @@ export default async function SettingPage({
   const aturanKosSetting = settingsList.find(s => s.key === 'aturan_kos')?.value || INFO_KOS_BAWAAN.aturan_kos
   const wifiSsidSetting = settingsList.find(s => s.key === 'wifi_ssid')?.value || ''
   const wifiPasswordSetting = settingsList.find(s => s.key === 'wifi_password')?.value || ''
-  const diskonMulaiBulanSetting = bacaBulanMulaiDiskon(
-    settingsList.find(s => s.key === KUNCI_DISKON_MULAI_BULAN)?.value
-  )
 
   const users = await prisma.user.findMany({
     include: { penghuni: { include: { kamar: true } } },
@@ -506,15 +495,6 @@ export default async function SettingPage({
                   <input type="text" name="value" defaultValue={wifiPasswordSetting} placeholder="Isi password Wi-Fi" required className="flex-1 bg-gray-50 border border-gray-200 text-gray-900 p-2 rounded-lg text-xs outline-none" />
                   <SubmitSettingBtn />
                 </div>
-              </form>
-              <form action={updateSettingAction} className="flex flex-col gap-1.5 border-t border-gray-200 pt-3">
-                <input type="hidden" name="key" value={KUNCI_DISKON_MULAI_BULAN} />
-                <label className="text-[10px] font-bold text-gray-600 uppercase">Diskon Sewa mulai bulan ke-</label>
-                <div className="flex gap-2">
-                  <input type="number" name="value" min={1} max={60} defaultValue={diskonMulaiBulanSetting} required className="flex-1 bg-gray-50 border border-gray-200 text-gray-900 p-2 rounded-lg text-xs outline-none" />
-                  <SubmitSettingBtn />
-                </div>
-                <span className="text-[11px] text-gray-600">Contoh: isi 2 berarti bulan ke-1 harga normal, mulai bulan ke-2 dapat Diskon Sewa (berlanjut saat perpanjang).</span>
               </form>
             </div>
           </div>
