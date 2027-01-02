@@ -1,8 +1,24 @@
 import { prisma } from '@/lib/prisma'
-import { wajibPenghuni } from '@/lib/akses'
-import { cookies } from 'next/headers'
+import { ambilSesi, wajibPenghuni } from '@/lib/akses'
+import {
+  ambilBulanMulaiDiskon,
+  buatTagihanPerBulan,
+  formatTanggalInput,
+  hitungBulanAwalPerpanjangan,
+  parseTanggalInput,
+  tambahBulanAman,
+} from '@/lib/tagihan'
+import { FormBatalPengajuan } from '@/components/TombolBatalPengajuan'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+
+class GalatKontrak extends Error {
+  kode: string
+  constructor(kode: string) {
+    super(kode)
+    this.kode = kode
+  }
+}
 
 // ==========================================
 // SERVER ACTION: KELOLA KONTRAK & ONBOARDING TERPADU
@@ -11,133 +27,322 @@ async function prosesKontrakAction(formData: FormData) {
   'use server'
   const userId = (await wajibPenghuni()).id
 
-  const mode = formData.get('mode') as string // 'ONBOARDING' atau 'PERUBAHAN'
-  const kamarId = parseInt(formData.get('kamarId') as string, 10)
-  const durasiBulan = parseInt(formData.get('durasiBulan') as string, 10)
-  const jenisPengajuan = formData.get('jenisPengajuan') as string
-  const nik = formData.get('nik') as string
-  const catatan = formData.get('catatan') as string
+  const mode = String(formData.get('mode') || '') // 'ONBOARDING' atau 'PERUBAHAN'
+  const kamarId = parseInt(String(formData.get('kamarId') || ''), 10)
+  const durasiBulan = parseInt(String(formData.get('durasiBulan') || ''), 10)
+  const jenisPengajuan = String(formData.get('jenisPengajuan') || '')
+  const nik = String(formData.get('nik') || '').trim()
+  const nama = String(formData.get('nama') || '').trim()
+  const nomorHp = String(formData.get('nomorHp') || '').trim()
+  const tanggalMulaiInput = parseTanggalInput(String(formData.get('tanggalMulai') || ''))
 
-  const nama = (formData.get('nama') as string | null)?.trim() ?? ''
-  const nomorHp = (formData.get('nomorHp') as string | null)?.trim() ?? ''
   const kembali = (kode: string) => redirect(`/portal-penghuni/kontrak?galat=${kode}`)
 
-  if (!durasiBulan) kembali('data')
+  if (![1, 3, 6, 12].includes(durasiBulan)) kembali('data')
 
   const penghuni = await prisma.penghuni.findUnique({
     where: { userId },
-    include: { kontrak: { orderBy: { createdAt: 'desc' } }, kamar: true }
+    include: {
+      kontrak: {
+        where: { status: { in: ['PENDING', 'AKTIF'] } },
+        orderBy: { createdAt: 'desc' },
+      },
+      kamar: true,
+    },
   })
 
-  let kamarPilihan = null
   if (mode === 'ONBOARDING') {
-    // Akun baru belum punya data penghuni: nama dan nomor WhatsApp wajib diisi
     if (!penghuni && (!nama || !nomorHp)) kembali('data')
-    if (![1, 3, 6, 12].includes(durasiBulan)) kembali('data')
-    if (penghuni?.kamarId && penghuni.kontrak[0] && penghuni.kontrak[0].status !== 'SELESAI') kembali('sudah')
-    kamarPilihan = kamarId ? await prisma.kamar.findUnique({ where: { id: kamarId } }) : null
-    if (!kamarPilihan || kamarPilihan.status !== 'TERSEDIA') kembali('kamar')
-  } else if (!penghuni) {
+    if (!Number.isFinite(kamarId) || kamarId <= 0) kembali('data')
+    if (!tanggalMulaiInput) kembali('tanggal')
+    if (penghuni?.kamarId && penghuni.kontrak.length > 0) kembali('sudah')
+  } else if (mode === 'PERUBAHAN') {
+    if (!penghuni || !penghuni.kamarId || !penghuni.kamar) kembali('data')
+    if (!['PERPANJANG', 'PINDAH_KAMAR'].includes(jenisPengajuan)) kembali('data')
+    if (jenisPengajuan === 'PINDAH_KAMAR' && (!Number.isFinite(kamarId) || kamarId <= 0)) {
+      kembali('kamar-tujuan')
+    }
+  } else {
     kembali('data')
   }
 
-  let berhasil = false
+  let kodeGalat: string | null = null
   try {
-    if (mode === 'ONBOARDING' && kamarPilihan) {
-      const nominalTagihan = kamarPilihan.harga * durasiBulan
+    await prisma.$transaction(async (tx) => {
+      const mulaiDiskon = await ambilBulanMulaiDiskon(tx)
 
-      await prisma.$transaction(async (tx) => {
-        const isian = { kamarId: kamarPilihan.id, isAkunUtama: true }
-        const penyewa = penghuni
-          ? await tx.penghuni.update({
-              where: { id: penghuni.id },
-              data: { ...isian, nik: nik || penghuni.nik }
-            })
-          : await tx.penghuni.create({
-              data: { ...isian, userId, nama, nomorHp, nik: nik || null }
-            })
-        await tx.kamar.update({
-          where: { id: kamarPilihan.id },
-          data: { status: 'BOOKING' }
+      if (mode === 'ONBOARDING') {
+        const tanggalMulai = tanggalMulaiInput!
+
+        // Cek ulang di dalam transaksi supaya tidak dobel pengajuan
+        const cekPenghuni = await tx.penghuni.findUnique({
+          where: { userId },
+          include: { kontrak: { where: { status: { in: ['PENDING', 'AKTIF'] } } } },
         })
-        const kontrakBaru = await tx.kontrak.create({
-          data: {
-            penghuniId: penyewa.id,
-            kamarId: kamarPilihan.id,
-            durasiBulan,
-            tanggalMulai: new Date(),
-            status: 'PENDING'
-          }
-        })
-        const jatuhTempo = new Date()
-        jatuhTempo.setDate(jatuhTempo.getDate() + 3)
-
-        await tx.invoice.create({
-          data: {
-            kamarId: kamarPilihan.id,
-            penghuniId: penyewa.id,
-            kontrakId: kontrakBaru.id,
-            jumlah: nominalTagihan,
-            jatuhTempo,
-            status: 'BELUM_LUNAS',
-            metodePembayaran: 'Transfer Bank / QRIS'
-          }
-        })
-      })
-    } else if (penghuni) {
-      // MODE PERUBAHAN / PERPANJANGAN / PINDAH UNIT
-      const targetKamarId = jenisPengajuan === 'PINDAH_KAMAR' && kamarId ? kamarId : penghuni.kamarId
-      if (!targetKamarId) return
-
-      const hargaDasar = penghuni.kamar?.harga || 1000000
-      const nominalTagihan = hargaDasar * durasiBulan
-      const catatanLengkap = `[Pengajuan: ${jenisPengajuan}] ${catatan || ''}`
-
-      await prisma.$transaction(async (tx) => {
-        if (jenisPengajuan === 'PINDAH_KAMAR' && kamarId && kamarId !== penghuni.kamarId) {
-          if (penghuni.kamarId) {
-            await tx.kamar.update({ where: { id: penghuni.kamarId }, data: { status: 'TERSEDIA' } })
-          }
-          await tx.penghuni.update({ where: { id: penghuni.id }, data: { kamarId } })
-          await tx.kamar.update({ where: { id: kamarId }, data: { status: 'BOOKING' } })
+        if (cekPenghuni?.kamarId && cekPenghuni.kontrak.length > 0) {
+          throw new GalatKontrak('sudah')
         }
 
+        // Kunci kamar secara atomik: hanya berhasil jika statusnya masih TERSEDIA
+        const terkunci = await tx.kamar.updateMany({
+          where: { id: kamarId, status: 'TERSEDIA' },
+          data: { status: 'BOOKING' },
+        })
+        if (terkunci.count === 0) throw new GalatKontrak('kamar')
+
+        const kamarPilihan = await tx.kamar.findUnique({ where: { id: kamarId } })
+        if (!kamarPilihan) throw new GalatKontrak('kamar')
+
+        const isian = { kamarId: kamarPilihan.id, isAkunUtama: true, tanggalMasuk: tanggalMulai }
+        const penyewa = cekPenghuni
+          ? await tx.penghuni.update({
+              where: { id: cekPenghuni.id },
+              data: { ...isian, nik: nik || cekPenghuni.nik },
+            })
+          : await tx.penghuni.create({
+              data: { ...isian, userId, nama, nomorHp, nik: nik || null },
+            })
+
         const kontrakBaru = await tx.kontrak.create({
           data: {
-            penghuniId: penghuni.id,
-            kamarId: targetKamarId,
+            penghuniId: penyewa.id,
+            kamarId: kamarPilihan.id,
             durasiBulan,
-            tanggalMulai: new Date(),
-            status: 'PENDING'
-          }
+            tanggalMulai,
+            status: 'PENDING',
+          },
         })
 
-        const jatuhTempo = new Date()
-        jatuhTempo.setDate(jatuhTempo.getDate() + 3)
+        // Jatuh tempo tagihan bulan ke-1: 3 hari dari sekarang agar booking tidak menggantung
+        const jatuhTempoPertama = new Date()
+        jatuhTempoPertama.setDate(jatuhTempoPertama.getDate() + 3)
 
-        await tx.invoice.create({
-          data: {
-            kamarId: targetKamarId,
+        await buatTagihanPerBulan(tx, {
+          kamarId: kamarPilihan.id,
+          harga: kamarPilihan.harga,
+          hargaTertib: kamarPilihan.hargaTertib,
+          penghuniId: penyewa.id,
+          kontrakId: kontrakBaru.id,
+          tanggalMulai,
+          durasiBulan,
+          bulanAwal: 1,
+          mulaiDiskon,
+          jatuhTempoPertama,
+          statusAwal: 'BELUM_LUNAS',
+          metodePembayaran: 'Transfer Bank / QRIS',
+        })
+      } else if (penghuni && penghuni.kamarId && penghuni.kamar) {
+        if (jenisPengajuan === 'PINDAH_KAMAR') {
+          if (kamarId === penghuni.kamarId) throw new GalatKontrak('kamar-sama')
+
+          const terkunci = await tx.kamar.updateMany({
+            where: { id: kamarId, status: 'TERSEDIA' },
+            data: { status: 'BOOKING' },
+          })
+          if (terkunci.count === 0) throw new GalatKontrak('kamar')
+
+          const kamarTujuan = await tx.kamar.findUnique({ where: { id: kamarId } })
+          if (!kamarTujuan) throw new GalatKontrak('kamar')
+
+          const kamarLamaId = penghuni.kamarId
+          const tanggalMulai = tanggalMulaiInput ?? new Date()
+
+          await tx.penghuni.update({ where: { id: penghuni.id }, data: { kamarId: kamarTujuan.id } })
+
+          const sisaPenghuniLama = await tx.penghuni.count({ where: { kamarId: kamarLamaId } })
+          if (sisaPenghuniLama === 0) {
+            await tx.kamar.updateMany({
+              where: { id: kamarLamaId, status: { in: ['TERISI', 'BOOKING'] } },
+              data: { status: 'TERSEDIA' },
+            })
+          }
+
+          const kontrakBaru = await tx.kontrak.create({
+            data: {
+              penghuniId: penghuni.id,
+              kamarId: kamarTujuan.id,
+              durasiBulan,
+              tanggalMulai,
+              status: 'PENDING',
+            },
+          })
+
+          const jatuhTempoPertama = new Date()
+          jatuhTempoPertama.setDate(jatuhTempoPertama.getDate() + 3)
+
+          await buatTagihanPerBulan(tx, {
+            kamarId: kamarTujuan.id,
+            harga: kamarTujuan.harga,
+            hargaTertib: kamarTujuan.hargaTertib,
             penghuniId: penghuni.id,
             kontrakId: kontrakBaru.id,
-            jumlah: nominalTagihan,
-            jatuhTempo,
-            status: 'BELUM_LUNAS',
-            metodePembayaran: 'Transfer Bank / QRIS'
-          }
-        })
-      })
-    }
+            tanggalMulai,
+            durasiBulan,
+            bulanAwal: 1,
+            mulaiDiskon,
+            jatuhTempoPertama,
+            statusAwal: 'BELUM_LUNAS',
+            metodePembayaran: 'Transfer Bank / QRIS',
+          })
+        } else {
+          // PERPANJANG di kamar yang sama: lanjutkan urutan bulan agar Diskon Sewa berlanjut
+          const kamarSaatIni = await tx.kamar.findUnique({ where: { id: penghuni.kamarId } })
+          if (!kamarSaatIni) throw new GalatKontrak('kamar')
+
+          const bulanAwal = await hitungBulanAwalPerpanjangan(tx, penghuni.id, kamarSaatIni.id)
+
+          const kontrakTerakhir = await tx.kontrak.findFirst({
+            where: {
+              penghuniId: penghuni.id,
+              kamarId: kamarSaatIni.id,
+              status: { in: ['AKTIF', 'PENDING'] },
+            },
+            orderBy: { tanggalMulai: 'desc' },
+          })
+
+          const tanggalDefault = kontrakTerakhir
+            ? tambahBulanAman(new Date(kontrakTerakhir.tanggalMulai), kontrakTerakhir.durasiBulan)
+            : new Date()
+          const tanggalMulai = tanggalMulaiInput ?? tanggalDefault
+
+          const kontrakBaru = await tx.kontrak.create({
+            data: {
+              penghuniId: penghuni.id,
+              kamarId: kamarSaatIni.id,
+              durasiBulan,
+              tanggalMulai,
+              status: 'PENDING',
+            },
+          })
+
+          const jatuhTempoPertama = new Date()
+          jatuhTempoPertama.setDate(jatuhTempoPertama.getDate() + 3)
+
+          await buatTagihanPerBulan(tx, {
+            kamarId: kamarSaatIni.id,
+            harga: kamarSaatIni.harga,
+            hargaTertib: kamarSaatIni.hargaTertib,
+            penghuniId: penghuni.id,
+            kontrakId: kontrakBaru.id,
+            tanggalMulai,
+            durasiBulan,
+            bulanAwal,
+            mulaiDiskon,
+            jatuhTempoPertama,
+            statusAwal: 'BELUM_LUNAS',
+            metodePembayaran: 'Transfer Bank / QRIS',
+          })
+        }
+      }
+    })
 
     revalidatePath('/portal-penghuni/kontrak')
     revalidatePath('/portal-penghuni/keuangan')
-    berhasil = true
+    revalidatePath('/portal-penghuni')
+    revalidatePath('/katalog-kamar')
+    revalidatePath('/dashboard-operator')
+    revalidatePath('/tagihan')
+    revalidatePath('/verifikasi')
+    revalidatePath('/penghuni')
   } catch (error) {
-    console.error('Gagal memproses aksi kontrak:', error)
+    if (error instanceof GalatKontrak) {
+      kodeGalat = error.kode
+    } else {
+      console.error('Gagal memproses aksi kontrak:', error)
+      kodeGalat = 'gagal'
+    }
   }
 
-  if (!berhasil) kembali('gagal')
+  if (kodeGalat) kembali(kodeGalat)
   redirect('/portal-penghuni/keuangan')
+}
+
+// ==========================================
+// SERVER ACTION: BATALKAN PENGAJUAN PENDING OLEH PENGHUNI
+// ==========================================
+async function batalkanPengajuanAction(formData: FormData) {
+  'use server'
+  const userId = (await wajibPenghuni()).id
+  const kontrakId = parseInt(String(formData.get('kontrakId') || ''), 10)
+  if (!Number.isFinite(kontrakId) || kontrakId <= 0) {
+    redirect('/portal-penghuni/kontrak?galat=data')
+  }
+
+  let kodeGalat: string | null = null
+  try {
+    await prisma.$transaction(async (tx) => {
+      const penghuni = await tx.penghuni.findUnique({ where: { userId } })
+      if (!penghuni) throw new GalatKontrak('data')
+
+      const kontrak = await tx.kontrak.findFirst({
+        where: { id: kontrakId, penghuniId: penghuni.id, status: 'PENDING' },
+      })
+      if (!kontrak) throw new GalatKontrak('batal-gagal')
+
+      // Jangan batalkan otomatis bila sudah ada pembayaran atau bukti transfer yang dikirim
+      const sudahAdaBayar = await tx.invoice.count({
+        where: {
+          kontrakId: kontrak.id,
+          status: { in: ['LUNAS', 'MENUNGGU_VERIFIKASI'] },
+        },
+      })
+      if (sudahAdaBayar > 0) throw new GalatKontrak('sudah-bayar')
+
+      await tx.kontrak.update({
+        where: { id: kontrak.id },
+        data: { status: 'DIBATALKAN' },
+      })
+
+      await tx.invoice.updateMany({
+        where: { kontrakId: kontrak.id, status: 'BELUM_LUNAS' },
+        data: { status: 'DIBATALKAN', keterangan: 'Dibatalkan oleh penghuni' },
+      })
+
+      const sisaKontrakBerjalan = await tx.kontrak.count({
+        where: {
+          penghuniId: penghuni.id,
+          kamarId: kontrak.kamarId,
+          status: { in: ['AKTIF', 'PENDING'] },
+        },
+      })
+
+      if (sisaKontrakBerjalan === 0) {
+        if (penghuni.kamarId === kontrak.kamarId) {
+          await tx.penghuni.update({
+            where: { id: penghuni.id },
+            data: { kamarId: null, isAkunUtama: false },
+          })
+        }
+
+        const sisaPenghuni = await tx.penghuni.count({ where: { kamarId: kontrak.kamarId } })
+        if (sisaPenghuni === 0) {
+          await tx.kamar.updateMany({
+            where: { id: kontrak.kamarId, status: 'BOOKING' },
+            data: { status: 'TERSEDIA' },
+          })
+        }
+      }
+    })
+
+    revalidatePath('/portal-penghuni/kontrak')
+    revalidatePath('/portal-penghuni/keuangan')
+    revalidatePath('/portal-penghuni')
+    revalidatePath('/katalog-kamar')
+    revalidatePath('/dashboard-operator')
+    revalidatePath('/tagihan')
+    revalidatePath('/verifikasi')
+    revalidatePath('/penghuni')
+  } catch (error) {
+    if (error instanceof GalatKontrak) {
+      kodeGalat = error.kode
+    } else {
+      console.error('Gagal membatalkan pengajuan:', error)
+      kodeGalat = 'gagal'
+    }
+  }
+
+  if (kodeGalat) redirect(`/portal-penghuni/kontrak?galat=${kodeGalat}`)
+  redirect('/portal-penghuni/kontrak?pesan=dibatalkan')
 }
 
 // ==========================================
@@ -145,63 +350,91 @@ async function prosesKontrakAction(formData: FormData) {
 // ==========================================
 const PESAN_GALAT: Record<string, string> = {
   data: 'Isian belum lengkap. Periksa nama, nomor WhatsApp, kamar, dan durasi.',
-  kamar: 'Kamar itu sudah tidak tersedia. Silakan pilih kamar lain.',
-  sudah: 'Anda sudah punya kamar atau pengajuan yang berjalan.',
+  tanggal: 'Tanggal mulai sewa tidak valid. Silakan pilih tanggal dari kalender.',
+  kamar: 'Kamar itu baru saja dipesan orang lain atau sudah tidak tersedia. Silakan pilih kamar lain.',
+  'kamar-tujuan': 'Silakan pilih kamar tujuan terlebih dahulu jika ingin pindah kamar.',
+  'kamar-sama': 'Kamar tujuan harus berbeda dari kamar Anda saat ini.',
+  sudah: 'Anda sudah punya kamar atau pengajuan yang sedang berjalan.',
+  'sudah-bayar': 'Pengajuan ini sudah memiliki pembayaran atau bukti bayar yang sedang dicek. Hubungi pengelola jika ingin membatalkan.',
+  'batal-gagal': 'Pengajuan tidak ditemukan atau sudah diproses.',
   gagal: 'Pengajuan gagal disimpan. Silakan coba lagi.',
+}
+
+const WARNA_STATUS_KONTRAK: Record<string, { bg: string; warna: string; border: string; label: string }> = {
+  AKTIF: { bg: '#ecfdf3', warna: '#067647', border: '#abefc6', label: 'Aktif' },
+  PENDING: { bg: '#fffaeb', warna: '#93370d', border: '#fedf89', label: 'Menunggu Pembayaran' },
+  SELESAI: { bg: '#f2f4f7', warna: '#374151', border: '#d0d5dd', label: 'Selesai' },
+  DIBATALKAN: { bg: '#fef3f2', warna: '#b42318', border: '#fecdca', label: 'Dibatalkan' },
 }
 
 export default async function KontrakPenghuniPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kamar?: string; galat?: string }>
+  searchParams: Promise<{ kamar?: string; galat?: string; pesan?: string }>
 }) {
-  const { kamar: kamarDipilih, galat } = await searchParams
-  const cookieStore = await cookies()
-  const userId = cookieStore.get('user_id')?.value
-  const userRole = cookieStore.get('user_role')?.value?.trim().toUpperCase()
+  const { kamar: kamarDipilih, galat, pesan } = await searchParams
+  const sesi = await ambilSesi()
+  if (!sesi || sesi.role !== 'TENANT') redirect('/')
 
-  if (!userId || userRole !== 'TENANT') redirect('/')
-  const idUser = parseInt(userId, 10)
-
-  const penghuni = await prisma.penghuni.findUnique({
-    where: { userId: idUser },
-    include: {
-      kamar: true,
-      kontrak: { orderBy: { createdAt: 'desc' } }
-    }
-  })
-
+  const [penghuni, mulaiDiskon, kamarTersedia] = await Promise.all([
+    prisma.penghuni.findUnique({
+      where: { userId: sesi.id },
+      include: {
+        kamar: true,
+        kontrak: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            kamar: true,
+            invoices: {
+              select: { id: true, status: true },
+            },
+          },
+        },
+      },
+    }),
+    ambilBulanMulaiDiskon(),
+    prisma.kamar.findMany({
+      where: { status: 'TERSEDIA' },
+      orderBy: { nomorKamar: 'asc' },
+    }),
+  ])
 
   const daftarKontrak = penghuni?.kontrak || []
-  const kontrakAktif = daftarKontrak[0]
-  
-  // Penentu status adaptif standar industri
-  const belumPunyaKamar = !penghuni || !penghuni.kamarId || !kontrakAktif || kontrakAktif.status === 'SELESAI'
+  const kontrakBerjalan =
+    daftarKontrak.find((k) => k.status === 'AKTIF') ??
+    daftarKontrak.find((k) => k.status === 'PENDING') ??
+    null
 
-  // Ambil kamar tersedia secara real-time
-  const kamarTersedia = await prisma.kamar.findMany({
-    where: { status: 'TERSEDIA' }
-  })
+  const belumPunyaKamar = !penghuni || !penghuni.kamarId || !kontrakBerjalan
+  const hariIniInput = formatTanggalInput(new Date())
 
-  // Hitung estimasi tanggal selesai kontrak aktif
+  let tanggalMulaiFormatted = '-'
   let tanggalSelesaiFormatted = '-'
-  if (kontrakAktif) {
-    const tglMulai = new Date(kontrakAktif.createdAt)
-    tglMulai.setMonth(tglMulai.getMonth() + (kontrakAktif.durasiBulan || 1))
-    tanggalSelesaiFormatted = tglMulai.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+  if (kontrakBerjalan) {
+    const tglMulai = new Date(kontrakBerjalan.tanggalMulai)
+    const tglSelesai = tambahBulanAman(tglMulai, kontrakBerjalan.durasiBulan || 1)
+    tanggalMulaiFormatted = tglMulai.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    tanggalSelesaiFormatted = tglSelesai.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
   }
 
   return (
     <div style={{ padding: '24px 30px', fontFamily: 'inherit', backgroundColor: '#f9fafb', minHeight: '100vh', color: '#111827', boxSizing: 'border-box' }}>
-      
       {/* HEADER UTAMA */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e5e7eb', paddingBottom: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', color: '#0f766e', fontWeight: 'bold' }}>LEGAL & LEASE SELF-SERVICE PORTAL</span>
           <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '4px 0 4px 0' }}>Manajemen Kontrak & Pilihan Unit</h1>
-          <p style={{ color: '#4b5563', fontSize: '13px', margin: 0 }}>Kelola dokumen hukum hunian, pendaftaran unit mandiri, perpanjangan sewa, dan sinkronisasi finansial.</p>
+          <p style={{ color: '#4b5563', fontSize: '13px', margin: 0 }}>Kelola dokumen kontrak hunian, booking unit mandiri, perpanjangan sewa, dan tagihan bulanan.</p>
         </div>
-        {penghuni?.kamar && (
+        {penghuni?.kamar && !belumPunyaKamar && (
           <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', color: '#067647', fontWeight: 'bold' }}>
             Unit Aktif: Kamar {penghuni.kamar.nomorKamar}
           </div>
@@ -209,8 +442,14 @@ export default async function KontrakPenghuniPage({
       </div>
 
       {galat && PESAN_GALAT[galat] && (
-        <p role="alert" style={{ backgroundColor: '#fef3f2', border: '1px solid #fecdca', color: '#b42318', borderRadius: '8px', padding: '12px 16px', fontSize: '13px' }}>
+        <p role="alert" style={{ backgroundColor: '#fef3f2', border: '1px solid #fecdca', color: '#b42318', borderRadius: '8px', padding: '12px 16px', fontSize: '13px', marginTop: 0 }}>
           {PESAN_GALAT[galat]}
+        </p>
+      )}
+
+      {pesan === 'dibatalkan' && (
+        <p role="status" style={{ backgroundColor: '#ecfdf3', border: '1px solid #abefc6', color: '#067647', borderRadius: '8px', padding: '12px 16px', fontSize: '13px', marginTop: 0 }}>
+          Pengajuan kontrak berhasil dibatalkan. Tagihan yang belum dibayar juga dibatalkan dan kamar kembali tersedia.
         </p>
       )}
 
@@ -221,7 +460,7 @@ export default async function KontrakPenghuniPage({
             <span style={{ fontSize: '28px' }}>🚀</span>
             <div>
               <h2 style={{ fontSize: '18px', color: '#111827', margin: 0, fontWeight: 'bold' }}>Pendaftaran & Pemilihan Unit Kamar Mandiri</h2>
-              <p style={{ color: '#4b5563', fontSize: '12px', margin: '2px 0 0 0' }}>Pilih unit hunian yang tersedia, lengkapi data identitas, dan sistem akan menerbitkan tagihan awal secara otomatis.</p>
+              <p style={{ color: '#4b5563', fontSize: '12px', margin: '2px 0 0 0' }}>Pilih kamar tersedia, tentukan tanggal mulai & durasi, dan tagihan akan diterbitkan per bulan secara otomatis.</p>
             </div>
           </div>
 
@@ -246,17 +485,23 @@ export default async function KontrakPenghuniPage({
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Pilih Unit Kamar Tersedia *</label>
-                  <select name="kamarId" required defaultValue={kamarTersedia.some(k => String(k.id) === kamarDipilih) ? kamarDipilih : ''} style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
+                  <select name="kamarId" required defaultValue={kamarTersedia.some((k) => String(k.id) === kamarDipilih) ? kamarDipilih : ''} style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
                     <option value="">-- Pilih Kamar Tersedia --</option>
-                    {kamarTersedia.map(k => (
+                    {kamarTersedia.map((k) => (
                       <option key={k.id} value={k.id}>
-                        Kamar {k.nomorKamar} - Tipe {k.tipe} (Rp {k.harga.toLocaleString('id-ID')}/bln)
+                        Kamar {k.nomorKamar} - {k.tipe} (Rp {k.harga.toLocaleString('id-ID')}/bln
+                        {k.hargaTertib && k.hargaTertib > 0 ? `, Diskon Rp ${k.hargaTertib.toLocaleString('id-ID')} bln ${mulaiDiskon}+` : ''})
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Tanggal Mulai Sewa *</label>
+                  <input type="date" name="tanggalMulai" required defaultValue={hariIniInput} style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }} />
                 </div>
 
                 <div>
@@ -275,30 +520,23 @@ export default async function KontrakPenghuniPage({
                 <input type="text" name="nik" defaultValue={penghuni?.nik || ''} placeholder="Masukkan 16 digit NIK..." style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }} />
               </div>
 
-              <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Catatan / Permintaan Khusus</label>
-                <textarea name="catatan" rows={2} placeholder="Misal: Estimasi tanggal masuk, membawa kendaraan..." style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none', resize: 'vertical' }}></textarea>
-              </div>
-
-              <div style={{ backgroundColor: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)', padding: '12px 16px', borderRadius: '8px', fontSize: '12px', color: '#0f766e' }}>
-                💡 <strong>Integrasi Otomatis:</strong> Pengiriman formulir ini akan langsung mengunci unit kamar pilihan Anda, membuat dokumen kontrak berstatus *PENDING*, dan menerbitkan tagihan pembayaran awal ke tab Keuangan.
+              <div style={{ backgroundColor: 'rgba(15, 118, 110, 0.08)', border: '1px solid rgba(15, 118, 110, 0.25)', padding: '12px 16px', borderRadius: '8px', fontSize: '12px', color: '#0f766e', lineHeight: 1.5 }}>
+                <strong>Info Tagihan & Diskon Sewa:</strong> Tagihan diterbitkan <strong>per bulan</strong> di menu Keuangan. Jika kamar memiliki harga Diskon Sewa, potongan otomatis berlaku mulai <strong>bulan ke-{mulaiDiskon}</strong> (berlanjut saat kontrak diperpanjang; bulan yang melanggar aturan memakai harga normal).
               </div>
 
               <button type="submit" style={{ backgroundColor: '#0f766e', color: '#ffffff', border: 'none', padding: '12px 20px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', alignSelf: 'flex-start' }}>
-                🚀 Kirim Pendaftaran & Terbitkan Tagihan Awal
+                🚀 Kirim Pendaftaran & Terbitkan Tagihan
               </button>
             </form>
           )}
         </div>
       ) : (
-        /* KONDISI 2: SUDAH PUNYA KAMAR / KONTRAK AKTIF (STABLE CODE + INTERACTIVE EXTENSION/MOVE) */
+        /* KONDISI 2: SUDAH PUNYA KAMAR / KONTRAK BERJALAN */
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
-          
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            
             {/* KARTU STATUS KONTRAK BERJALAN */}
             <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: '#067647' }}></div>
+              <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: kontrakBerjalan.status === 'AKTIF' ? '#067647' : '#b54708' }}></div>
               <h2 style={{ fontSize: '15px', color: '#111827', margin: '0 0 16px 0', borderBottom: '1px solid #e5e7eb', paddingBottom: '12px', fontWeight: 'bold' }}>
                 📜 Status Kontrak Berjalan
               </h2>
@@ -308,21 +546,34 @@ export default async function KontrakPenghuniPage({
                   <span style={{ color: '#4b5563' }}>Unit Kamar</span>
                   <span style={{ color: '#067647', fontWeight: 'bold' }}>Kamar {penghuni.kamar?.nomorKamar} ({penghuni.kamar?.tipe})</span>
                 </div>
-                
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', backgroundColor: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                  <span style={{ color: '#4b5563' }}>Status</span>
+                  <span style={{ color: kontrakBerjalan.status === 'AKTIF' ? '#067647' : '#93370d', fontWeight: 'bold' }}>
+                    {WARNA_STATUS_KONTRAK[kontrakBerjalan.status]?.label ?? kontrakBerjalan.status}
+                  </span>
+                </div>
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', backgroundColor: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
                   <span style={{ color: '#4b5563' }}>Durasi Kesepakatan</span>
-                  <span style={{ color: '#111827', fontWeight: 'bold' }}>{kontrakAktif?.durasiBulan} Bulan</span>
+                  <span style={{ color: '#111827', fontWeight: 'bold' }}>{kontrakBerjalan.durasiBulan} Bulan</span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', backgroundColor: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
                   <span style={{ color: '#4b5563' }}>Mulai Sewa</span>
-                  <span style={{ color: '#111827', fontWeight: 'bold' }}>{kontrakAktif ? new Date(kontrakAktif.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-'}</span>
+                  <span style={{ color: '#111827', fontWeight: 'bold' }}>{tanggalMulaiFormatted}</span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', backgroundColor: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
                   <span style={{ color: '#4b5563' }}>Estimasi Berakhir</span>
                   <span style={{ color: '#93370d', fontWeight: 'bold' }}>{tanggalSelesaiFormatted}</span>
                 </div>
+
+                {penghuni.kamar?.hargaTertib && penghuni.kamar.hargaTertib > 0 ? (
+                  <div style={{ padding: '10px 12px', backgroundColor: '#ecfdf3', borderRadius: '8px', border: '1px solid #abefc6', color: '#067647', fontSize: '12px' }}>
+                    Diskon Sewa <strong>Rp {penghuni.kamar.hargaTertib.toLocaleString('id-ID')}/bln</strong> berlaku mulai <strong>bulan ke-{mulaiDiskon}</strong> (berlanjut saat diperpanjang).
+                  </div>
+                ) : null}
               </div>
             </div>
 
@@ -330,7 +581,7 @@ export default async function KontrakPenghuniPage({
             <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', backgroundColor: '#0f766e' }}></div>
               <h2 style={{ fontSize: '15px', color: '#111827', margin: '0 0 16px 0', borderBottom: '1px solid #e5e7eb', paddingBottom: '12px', fontWeight: 'bold' }}>
-                ⚡ Layanan Mandiri Perubahan Kontrak
+                ⚡ Perpanjang atau Pindah Kamar
               </h2>
 
               <form action={prosesKontrakAction} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -339,9 +590,8 @@ export default async function KontrakPenghuniPage({
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Jenis Pengajuan</label>
                   <select name="jenisPengajuan" required style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
-                    <option value="PERPANJANG">🔄 Perpanjang Sewa (Tetap di Kamar Ini)</option>
-                    <option value="PINDAH_KAMAR">🏠 Pindah ke Unit Kamar Lain ({kamarTersedia.length} Kamar Tersedia)</option>
-                    <option value="UPDATE_DATA">📝 Pembaruan Klausul / Catatan Khusus</option>
+                    <option value="PERPANJANG">🔄 Perpanjang Sewa (Diskon berlanjut)</option>
+                    <option value="PINDAH_KAMAR">🏠 Pindah ke Unit Kamar Lain ({kamarTersedia.length} Tersedia)</option>
                   </select>
                 </div>
 
@@ -349,35 +599,42 @@ export default async function KontrakPenghuniPage({
                   <div>
                     <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Pilih Kamar Tujuan (Jika Pindah Unit)</label>
                     <select name="kamarId" style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
-                      <option value="">-- Pilih Kamar Lain (Opsional jika perpanjang) --</option>
-                      {kamarTersedia.map(k => (
-                        <option key={k.id} value={k.id}>Kamar {k.nomorKamar} - Tipe {k.tipe} (Rp {k.harga.toLocaleString('id-ID')})</option>
+                      <option value="">-- Pilih Kamar Lain (Kosongkan jika perpanjang) --</option>
+                      {kamarTersedia.map((k) => (
+                        <option key={k.id} value={k.id}>
+                          Kamar {k.nomorKamar} - {k.tipe} (Rp {k.harga.toLocaleString('id-ID')}/bln)
+                        </option>
                       ))}
                     </select>
                   </div>
                 )}
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Pilihan Durasi Perpanjangan</label>
-                  <select name="durasiBulan" required style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
-                    <option value="1">1 Bulan (Bulanan)</option>
-                    <option value="3">3 Bulan (Triwulan)</option>
-                    <option value="6">6 Bulan (Semester)</option>
-                    <option value="12">12 Bulan (1 Tahun - Rekomendasi)</option>
-                  </select>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Durasi Tambahan</label>
+                    <select name="durasiBulan" required style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }}>
+                      <option value="1">1 Bulan</option>
+                      <option value="3">3 Bulan (Triwulan)</option>
+                      <option value="6">6 Bulan (Semester)</option>
+                      <option value="12">12 Bulan (1 Tahun)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Tanggal Mulai (Opsional)</label>
+                    <input type="date" name="tanggalMulai" style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none' }} />
+                  </div>
                 </div>
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#4b5563', fontWeight: 'bold' }}>Catatan / Permintaan Tambahan</label>
-                  <textarea name="catatan" rows={3} placeholder="Misal: Meminta diskon pembayaran tahunan..." style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#f9fafb', border: '1px solid #d0d5dd', color: '#111827', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', outline: 'none', resize: 'vertical' }}></textarea>
-                </div>
+                <p style={{ margin: 0, fontSize: '11px', color: '#4b5563' }}>
+                  Jika tanggal mulai dikosongkan saat perpanjang, sistem otomatis melanjutkan dari akhir kontrak sebelumnya.
+                </p>
 
                 <button type="submit" style={{ backgroundColor: '#0f766e', color: '#ffffff', border: 'none', padding: '10px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', alignSelf: 'flex-start' }}>
-                  🚀 Kirim Pengajuan ke Operator
+                  🚀 Kirim Pengajuan & Terbitkan Tagihan
                 </button>
               </form>
             </div>
-
           </div>
 
           {/* KOLOM KANAN: RIWAYAT DOKUMEN KONTRAK */}
@@ -390,31 +647,50 @@ export default async function KontrakPenghuniPage({
               {daftarKontrak.length === 0 ? (
                 <p style={{ color: '#4b5563', fontSize: '13px', margin: 0 }}>Belum ada riwayat dokumen kontrak.</p>
               ) : (
-                daftarKontrak.map((k, index) => (
-                  <div key={k.id} style={{ backgroundColor: '#f9fafb', border: '1px solid #e5e7eb', padding: '14px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span style={{ color: '#0f766e', fontSize: '12px', fontWeight: 'bold' }}>Kontrak #{k.id}</span>
-                        {index === 0 && (
-                          <span style={{ backgroundColor: 'rgba(74, 222, 128, 0.1)', color: '#067647', fontSize: '10px', padding: '2px 8px', borderRadius: '10px', fontWeight: 'bold', border: '1px solid rgba(74, 222, 128, 0.3)' }}>Aktif</span>
-                        )}
+                daftarKontrak.map((k) => {
+                  const info = WARNA_STATUS_KONTRAK[k.status] ?? {
+                    bg: '#f2f4f7',
+                    warna: '#374151',
+                    border: '#d0d5dd',
+                    label: k.status,
+                  }
+                  const bisaBatal =
+                    k.status === 'PENDING' &&
+                    !k.invoices.some((inv) => inv.status === 'LUNAS' || inv.status === 'MENUNGGU_VERIFIKASI')
+
+                  return (
+                    <div key={k.id} style={{ backgroundColor: '#f9fafb', border: '1px solid #e5e7eb', padding: '14px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                          <span style={{ color: '#0f766e', fontSize: '12px', fontWeight: 'bold' }}>Kontrak #{k.id}</span>
+                          <span style={{ backgroundColor: info.bg, color: info.warna, fontSize: '10px', padding: '2px 8px', borderRadius: '10px', fontWeight: 'bold', border: `1px solid ${info.border}` }}>
+                            {info.label}
+                          </span>
+                        </div>
+                        <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>
+                          Kamar {k.kamar.nomorKamar} • {k.durasiBulan} Bulan • Mulai{' '}
+                          {new Date(k.tanggalMulai).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </p>
                       </div>
-                      <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>
-                        Durasi: {k.durasiBulan} Bulan • Status: {k.status}
-                      </p>
+                      {bisaBatal ? (
+                        <FormBatalPengajuan kontrakId={k.id} actionFn={batalkanPengajuanAction} />
+                      ) : (
+                        <div style={{ backgroundColor: '#f2f4f7', color: '#374151', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', border: '1px solid #d0d5dd' }}>
+                          Arsip
+                        </div>
+                      )}
                     </div>
-                    <div style={{ backgroundColor: '#f2f4f7', color: '#374151', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', border: '1px solid #d0d5dd' }}>
-                      Arsip Sah
-                    </div>
-                  </div>
-                ))
+                  )
+                })
               )}
             </div>
           </div>
-
         </div>
       )}
-
     </div>
   )
-} 
+}

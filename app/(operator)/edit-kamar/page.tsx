@@ -8,6 +8,7 @@ import IsianTambahanKamar from '@/components/IsianTambahanKamar'
 import { wajibPengelola } from '@/lib/akses'
 import { bacaIsianKamar, simpanFotoKamar } from '@/lib/isianKamar'
 import { infoStatus } from '@/lib/kamar'
+import { ambilBulanMulaiDiskon } from '@/lib/tagihan'
 
 // ==========================================
 // SERVER ACTIONS (Aman & Anti-Crash)
@@ -85,10 +86,13 @@ export default async function DaftarKamarPage({ searchParams }: { searchParams: 
     redirect('/')
   }
 
-  const daftarKamar = await prisma.kamar.findMany({
-    include: { penghuni: true },
-    orderBy: { nomorKamar: 'asc' }
-  })
+  const [daftarKamar, mulaiDiskon] = await Promise.all([
+    prisma.kamar.findMany({
+      include: { penghuni: true },
+      orderBy: { nomorKamar: 'asc' }
+    }),
+    ambilBulanMulaiDiskon(),
+  ])
 
   const fasilitasTersimpan = [...new Set(daftarKamar.flatMap((k) => k.fasilitas))]
 
@@ -163,7 +167,7 @@ export default async function DaftarKamarPage({ searchParams }: { searchParams: 
                       )}
                     </div>
                     <p>Bulan 1 (Dasar): <b>{rupiah(kamar.harga) ?? 'Rp 0'}</b></p>
-                    <p>Bulan 2+ (Tertib): <b>{rupiah(kamar.hargaTertib) ?? 'Tidak ada'}</b></p>
+                    <p>Diskon Sewa (mulai bulan ke-{mulaiDiskon}): <b>{rupiah(kamar.hargaTertib) ?? 'Tidak ada'}</b></p>
                     <p>Harian: <b>{rupiah(kamar.hargaHarian) ?? 'Tidak aktif'}</b></p>
                     <p>Penghuni: <b>{kamar.penghuni.map((p) => p.nama).join(', ') || 'Kosong'}</b></p>
 
@@ -218,7 +222,7 @@ export default async function DaftarKamarPage({ searchParams }: { searchParams: 
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-600 mb-2">Tarif Penghuni Tertib (Bulan 2+)</label>
+              <label className="block text-xs font-bold text-gray-600 mb-2">Diskon Sewa (mulai bulan ke-{mulaiDiskon})</label>
               <input 
                 type="text" 
                 name="hargaTertib" 

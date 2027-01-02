@@ -8,6 +8,7 @@ import IsianTambahanKamar from '@/components/IsianTambahanKamar'
 import { wajibPengelola } from '@/lib/akses'
 import { bacaIsianKamar, simpanFotoKamar } from '@/lib/isianKamar'
 import { STATUS_TIDAK_DISEWAKAN } from '@/lib/kamar'
+import { ambilBulanMulaiDiskon } from '@/lib/tagihan'
 
 // ==========================================
 // SERVER ACTION (Aman & Tervalidasi)
@@ -101,7 +102,10 @@ export default async function EditKamarPage({ params, searchParams }: {
     )
   }
 
-  const semua = await prisma.kamar.findMany({ select: { fasilitas: true } })
+  const [semua, mulaiDiskon] = await Promise.all([
+    prisma.kamar.findMany({ select: { fasilitas: true } }),
+    ambilBulanMulaiDiskon(),
+  ])
   const fasilitasTersimpan = [...new Set(semua.flatMap((k) => k.fasilitas))]
 
   return (
@@ -154,7 +158,7 @@ export default async function EditKamarPage({ params, searchParams }: {
         </div>
 
         <div>
-          <label className="block mb-2 font-semibold text-sm text-gray-600">Tarif Penghuni Tertib (Bulan 2+)</label>
+          <label className="block mb-2 font-semibold text-sm text-gray-600">Diskon Sewa (mulai bulan ke-{mulaiDiskon})</label>
           <input 
             type="text" 
             name="hargaTertib" 

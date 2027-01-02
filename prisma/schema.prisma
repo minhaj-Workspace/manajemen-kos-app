@@ -27,12 +27,14 @@ enum StatusKontrak {
   PENDING
   AKTIF
   SELESAI
+  DIBATALKAN
 }
 
 enum StatusInvoice {
   BELUM_LUNAS
   MENUNGGU_VERIFIKASI
   LUNAS
+  DIBATALKAN
 }
 
 enum StatusMaintenance {
@@ -152,6 +154,10 @@ model Invoice {
 
   jumlah           Float
   jatuhTempo       DateTime
+  periodeBulan     DateTime?
+  bulanKe          Int?
+  kenaPelanggaran  Boolean       @default(false)
+  keterangan       String?
   status           StatusInvoice @default(BELUM_LUNAS) 
   tanggalBayar     DateTime? 
   

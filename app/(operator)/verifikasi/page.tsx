@@ -1,45 +1,41 @@
 import { prisma } from '@/lib/prisma'
-import { cookies } from 'next/headers'
+import { ambilSesi, wajibPengelola } from '@/lib/akses'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { ActionButton, ConfirmForm } from '@/components/VerifikasiClientActions'
 import DocumentPreviewModal from '@/components/DocumentPreviewModal'
 
 // ==========================================
-// SERVER ACTIONS (Aman & Presisi Enum)
+// SERVER ACTIONS (Aman & Identitas dari Sesi)
 // ==========================================
-async function verifyAdminAccess() {
-  const cookieStore = await cookies()
-  const role = cookieStore.get('user_role')?.value?.trim().toLowerCase()
-  if (role !== 'operator' && role !== 'owner') throw new Error('Akses ditolak')
-}
-
 async function setujuiDanSerahkanAction(formData: FormData) {
   'use server'
-  await verifyAdminAccess()
-  
-  const invoiceId = parseInt(formData.get('invoiceId') as string)
-  const kamarId = parseInt(formData.get('kamarId') as string)
-  const kontrakIdStr = formData.get('kontrakId') as string
-  const kontrakId = kontrakIdStr ? parseInt(kontrakIdStr) : null
+  await wajibPengelola()
+
+  const invoiceId = parseInt(String(formData.get('invoiceId') || ''), 10)
+  if (!Number.isFinite(invoiceId) || invoiceId <= 0) return
 
   await prisma.$transaction(async (tx) => {
+    // Ambil relasi kontrakId & kamarId langsung dari database, bukan dari form
+    const inv = await tx.invoice.findUnique({ where: { id: invoiceId } })
+    if (!inv || inv.status === 'DIBATALKAN' || inv.status === 'LUNAS') return
+
     await tx.invoice.update({
-      where: { id: invoiceId },
-      data: { status: 'LUNAS', tanggalBayar: new Date() }
+      where: { id: inv.id },
+      data: { status: 'LUNAS', tanggalBayar: new Date() },
     })
 
-    if (kontrakId && !isNaN(kontrakId)) {
-      await tx.kontrak.update({
-        where: { id: kontrakId },
-        data: { status: 'AKTIF' }
+    if (inv.kontrakId) {
+      await tx.kontrak.updateMany({
+        where: { id: inv.kontrakId, status: 'PENDING' },
+        data: { status: 'AKTIF' },
       })
     }
 
-    if (kamarId && !isNaN(kamarId)) {
-      await tx.kamar.update({
-        where: { id: kamarId },
-        data: { status: 'TERISI' }
+    if (inv.kamarId) {
+      await tx.kamar.updateMany({
+        where: { id: inv.kamarId, status: { in: ['TERSEDIA', 'BOOKING'] } },
+        data: { status: 'TERISI' },
       })
     }
   })
@@ -47,41 +43,49 @@ async function setujuiDanSerahkanAction(formData: FormData) {
   revalidatePath('/verifikasi')
   revalidatePath('/tagihan')
   revalidatePath('/dashboard-operator')
+  revalidatePath('/laporan-keuangan')
+  revalidatePath('/portal-penghuni')
+  revalidatePath('/portal-penghuni/keuangan')
+  revalidatePath('/portal-penghuni/kontrak')
 }
 
 async function tolakAtauBermasalahAction(formData: FormData) {
   'use server'
-  await verifyAdminAccess()
-  const invoiceId = parseInt(formData.get('invoiceId') as string)
-  if (!invoiceId) return
+  await wajibPengelola()
+  const invoiceId = parseInt(String(formData.get('invoiceId') || ''), 10)
+  if (!Number.isFinite(invoiceId) || invoiceId <= 0) return
 
-  await prisma.invoice.update({
-    where: { id: invoiceId },
-    data: { status: 'BELUM_LUNAS' }
+  await prisma.invoice.updateMany({
+    where: { id: invoiceId, status: { not: 'DIBATALKAN' } },
+    data: { status: 'BELUM_LUNAS' },
   })
 
   revalidatePath('/verifikasi')
   revalidatePath('/tagihan')
+  revalidatePath('/portal-penghuni/keuangan')
 }
 
 async function batalkanPersetujuanAction(formData: FormData) {
   'use server'
-  await verifyAdminAccess()
-  const invoiceId = parseInt(formData.get('invoiceId') as string)
-  const kamarId = parseInt(formData.get('kamarId') as string)
+  await wajibPengelola()
+  const invoiceId = parseInt(String(formData.get('invoiceId') || ''), 10)
+  if (!Number.isFinite(invoiceId) || invoiceId <= 0) return
 
   await prisma.$transaction(async (tx) => {
+    const inv = await tx.invoice.findUnique({ where: { id: invoiceId } })
+    if (!inv || inv.status !== 'LUNAS') return
+
     await tx.invoice.update({
-      where: { id: invoiceId },
-      data: { status: 'MENUNGGU_VERIFIKASI', tanggalBayar: null }
+      where: { id: inv.id },
+      data: { status: 'MENUNGGU_VERIFIKASI', tanggalBayar: null },
     })
 
-    if (kamarId && !isNaN(kamarId)) {
-      const sisaPenghuni = await tx.penghuni.count({ where: { kamarId } })
+    if (inv.kamarId) {
+      const sisaPenghuni = await tx.penghuni.count({ where: { kamarId: inv.kamarId } })
       if (sisaPenghuni === 0) {
-        await tx.kamar.update({
-          where: { id: kamarId },
-          data: { status: 'TERSEDIA' }
+        await tx.kamar.updateMany({
+          where: { id: inv.kamarId, status: 'TERISI' },
+          data: { status: 'TERSEDIA' },
         })
       }
     }
@@ -90,6 +94,8 @@ async function batalkanPersetujuanAction(formData: FormData) {
   revalidatePath('/verifikasi')
   revalidatePath('/tagihan')
   revalidatePath('/dashboard-operator')
+  revalidatePath('/laporan-keuangan')
+  revalidatePath('/portal-penghuni/keuangan')
 }
 
 // ==========================================
@@ -98,10 +104,8 @@ async function batalkanPersetujuanAction(formData: FormData) {
 interface PageProps { searchParams: Promise<{ search?: string }> }
 
 export default async function VerifikasiPage({ searchParams }: PageProps) {
-  const cookieStore = await cookies()
-  const userRole = cookieStore.get('user_role')?.value?.trim().toLowerCase()
-
-  if (userRole !== 'operator' && userRole !== 'owner') redirect('/')
+  const sesi = await ambilSesi()
+  if (!sesi || (sesi.role !== 'OPERATOR' && sesi.role !== 'OWNER')) redirect('/')
 
   const resolvedSearchParams = await searchParams
   const keyword = resolvedSearchParams.search?.trim() || ''
@@ -211,7 +215,10 @@ export default async function VerifikasiPage({ searchParams }: PageProps) {
                       <h3 className="m-0 text-base font-bold text-gray-900 flex items-center gap-2">
                         Kamar {inv.kamar?.nomorKamar || '-'} <span className="text-xs text-teal-700 font-normal">({inv.kamar?.tipe || 'Tipe Umum'})</span>
                       </h3>
-                      <p className="text-xs text-gray-600 m-0 mt-1">INV-{inv.id.toString().padStart(4, '0')} • Penanggung Jawab: <strong className="text-gray-900">{penghuniUtama?.nama || 'Tanpa Nama'}</strong></p>
+                      <p className="text-xs text-gray-600 m-0 mt-1">
+                        INV-{inv.id.toString().padStart(4, '0')} • Penanggung Jawab: <strong className="text-gray-900">{penghuniUtama?.nama || 'Tanpa Nama'}</strong>
+                        {inv.keterangan ? ` • ${inv.keterangan}` : ''}
+                      </p>
                     </div>
                     <span className="bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase w-fit">
                       {inv.status.replace('_', ' ')}
