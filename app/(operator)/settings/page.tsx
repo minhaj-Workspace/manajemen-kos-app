@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
 import { SubmitSettingBtn, DeleteUserForm, UbahPeranForm } from '@/components/SettingsClientActions'
 import { ambilSesi, wajibPengelola, wajibOwner } from '@/lib/akses'
+import { INFO_KOS_BAWAAN } from '@/lib/infoKos'
 
 // ==========================================
 // ENTERPRISE SERVER ACTIONS (SANGAT AMAN & VERCEL READY)
@@ -16,14 +17,49 @@ async function verifyAdminAccess() {
   return role
 }
 
+const KUNCI_PENGATURAN = new Set([
+  'nama_properti',
+  'hotline_darurat',
+  'alamat_kos',
+  'profil_kos',
+  'aturan_kos',
+  'wifi_ssid',
+  'wifi_password',
+])
+
+function segarkanHalamanInfoKos() {
+  revalidatePath('/settings')
+  revalidatePath('/')
+  revalidatePath('/katalog-kamar')
+  revalidatePath('/portal-penghuni', 'layout')
+}
+
 async function updateSettingAction(formData: FormData) {
   'use server'
-  await verifyAdminAccess()
-  const key = formData.get('key') as string
-  const value = formData.get('value') as string
-  if (!key) return
+  await wajibPengelola()
+  const key = String(formData.get('key') || '').trim()
+  const value = String(formData.get('value') || '').trim()
+  if (!KUNCI_PENGATURAN.has(key)) return
   await prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
-  revalidatePath('/settings')
+  segarkanHalamanInfoKos()
+  redirect('/settings?pesan=tersimpan')
+}
+
+async function simpanInfoKosAction(formData: FormData) {
+  'use server'
+  await wajibPengelola()
+  const pasangan: Array<[string, string]> = [
+    ['alamat_kos', String(formData.get('alamat_kos') || '').trim()],
+    ['profil_kos', String(formData.get('profil_kos') || '').trim()],
+    ['aturan_kos', String(formData.get('aturan_kos') || '').trim()],
+  ]
+  await prisma.$transaction(
+    pasangan.map(([key, value]) =>
+      prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
+    )
+  )
+  segarkanHalamanInfoKos()
+  redirect('/settings?pesan=info-tersimpan')
 }
 
 // Server Action untuk Unggah Foto Profil (Base64 Vercel-Ready)
@@ -235,7 +271,12 @@ async function hapusPengumumanAction(formData: FormData) {
 // ==========================================
 // ENTERPRISE SETTINGS COMPONENT (TAILWIND)
 // ==========================================
-export default async function SettingPage() {
+export default async function SettingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pesan?: string }>
+}) {
+  const { pesan } = await searchParams
   const cookieStore = await cookies()
   const userId = cookieStore.get('user_id')?.value
   const userRole = cookieStore.get('user_role')?.value?.trim().toLowerCase()
@@ -246,7 +287,10 @@ export default async function SettingPage() {
 
   const settingsList = await prisma.setting.findMany()
   const hotlineSetting = settingsList.find(s => s.key === 'hotline_darurat')?.value || ''
-  const propertyNameSetting = settingsList.find(s => s.key === 'nama_properti')?.value || "Gau' Deceng Property"
+  const propertyNameSetting = settingsList.find(s => s.key === 'nama_properti')?.value || INFO_KOS_BAWAAN.nama_properti
+  const alamatKosSetting = settingsList.find(s => s.key === 'alamat_kos')?.value || INFO_KOS_BAWAAN.alamat_kos
+  const profilKosSetting = settingsList.find(s => s.key === 'profil_kos')?.value || INFO_KOS_BAWAAN.profil_kos
+  const aturanKosSetting = settingsList.find(s => s.key === 'aturan_kos')?.value || INFO_KOS_BAWAAN.aturan_kos
   const wifiSsidSetting = settingsList.find(s => s.key === 'wifi_ssid')?.value || ''
   const wifiPasswordSetting = settingsList.find(s => s.key === 'wifi_password')?.value || ''
 
@@ -294,6 +338,14 @@ export default async function SettingPage() {
       </div>
 
       <div className="flex flex-col gap-6">
+
+        {(pesan === 'tersimpan' || pesan === 'info-tersimpan') && (
+          <p role="status" className="m-0 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-sm font-bold">
+            {pesan === 'info-tersimpan'
+              ? 'Info kos berhasil disimpan dan langsung diperbarui di halaman umum serta tata tertib penghuni.'
+              : 'Pengaturan berhasil disimpan.'}
+          </p>
+        )}
         
         {/* KOTAK PERSETUJUAN KTP */}
         {pendingKtpRequests.length > 0 && (
@@ -421,11 +473,12 @@ export default async function SettingPage() {
               </form>
               <form action={updateSettingAction} className="flex flex-col gap-1.5">
                 <input type="hidden" name="key" value="hotline_darurat" />
-                <label className="text-[10px] font-bold text-gray-600 uppercase">Hotline Darurat</label>
+                <label className="text-[10px] font-bold text-gray-600 uppercase">Hotline Darurat / WhatsApp</label>
                 <div className="flex gap-2">
-                  <input type="text" name="value" defaultValue={hotlineSetting} required className="flex-1 bg-gray-50 border border-gray-200 text-gray-900 p-2 rounded-lg text-xs outline-none" />
+                  <input type="text" name="value" defaultValue={hotlineSetting} placeholder="Contoh: 081234567890" required className="flex-1 bg-gray-50 border border-gray-200 text-gray-900 p-2 rounded-lg text-xs outline-none" />
                   <SubmitSettingBtn />
                 </div>
+                <span className="text-[11px] text-gray-600">Dipakai untuk tombol WhatsApp halaman umum dan tombol Darurat penghuni.</span>
               </form>
               <form action={updateSettingAction} className="flex flex-col gap-1.5">
                 <input type="hidden" name="key" value="wifi_ssid" />
@@ -445,6 +498,61 @@ export default async function SettingPage() {
               </form>
             </div>
           </div>
+        </div>
+
+        {/* 4. INFO KOS (HALAMAN UMUM & TATA TERTIB) */}
+        <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 relative overflow-hidden shadow-xl">
+          <div className="absolute top-0 left-0 w-1 h-full bg-teal-700"></div>
+          <h2 className="text-lg font-bold text-gray-900 border-b border-gray-200 pb-3 mb-2">🏠 Info Kos (Halaman Umum & Tata Tertib)</h2>
+          <p className="text-xs text-gray-600 mt-0 mb-5">
+            Ubah alamat, profil singkat, dan aturan kos. Perubahan tampil otomatis di halaman depan (tanpa login) dan bagian Tata Tertib di Profil penghuni.
+          </p>
+
+          <form action={simpanInfoKosAction} className="flex flex-col gap-4">
+            <div>
+              <label htmlFor="alamat_kos" className="block text-xs font-bold text-gray-600 mb-1.5">Alamat Kos</label>
+              <input
+                id="alamat_kos"
+                type="text"
+                name="alamat_kos"
+                defaultValue={alamatKosSetting}
+                maxLength={200}
+                placeholder="Contoh: Soreang, Kota Parepare"
+                className="w-full bg-gray-50 border border-gray-200 text-gray-900 p-2.5 rounded-lg text-sm outline-none focus:ring-1 focus:ring-teal-600"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="profil_kos" className="block text-xs font-bold text-gray-600 mb-1.5">Profil Singkat Kos</label>
+              <textarea
+                id="profil_kos"
+                name="profil_kos"
+                rows={3}
+                defaultValue={profilKosSetting}
+                maxLength={1000}
+                placeholder="Ceritakan singkat tentang kos Anda..."
+                className="w-full bg-gray-50 border border-gray-200 text-gray-900 p-2.5 rounded-lg text-sm outline-none focus:ring-1 focus:ring-teal-600 resize-y"
+              ></textarea>
+            </div>
+
+            <div>
+              <label htmlFor="aturan_kos" className="block text-xs font-bold text-gray-600 mb-1.5">Aturan / Tata Tertib Kos</label>
+              <textarea
+                id="aturan_kos"
+                name="aturan_kos"
+                rows={5}
+                defaultValue={aturanKosSetting}
+                maxLength={2000}
+                placeholder="Tulis satu aturan per baris..."
+                className="w-full bg-gray-50 border border-gray-200 text-gray-900 p-2.5 rounded-lg text-sm outline-none focus:ring-1 focus:ring-teal-600 resize-y"
+              ></textarea>
+              <span className="block text-[11px] text-gray-600 mt-1">Tulis satu aturan per baris (tekan Enter untuk menambah poin baru).</span>
+            </div>
+
+            <div className="pt-1">
+              <SubmitSettingBtn text="Simpan Info Kos" />
+            </div>
+          </form>
         </div>
 
         {/* 5. MANAJEMEN PENGUMUMAN */}

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { simpanBerkas } from '@/lib/berkas'
 import { penghuniSaya, wajibPenghuni } from '@/lib/akses'
+import { infoKos } from '@/lib/infoKos'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import BelumPunyaKamar from '@/components/BelumPunyaKamar'
@@ -82,6 +83,7 @@ async function updateProfilTenantAction(formData: FormData) {
   }
 
   revalidatePath('/portal-penghuni/profil')
+  revalidatePath('/portal-penghuni', 'layout')
 }
 
 // 3. Action untuk Ubah Password Mandiri oleh Tenant (Dilindungi Try-Catch)
@@ -134,11 +136,14 @@ export default async function ProfilPenghuniPage() {
     ? await prisma.kontrak.findFirst({ where: { penghuniId: penghuni.id, status: 'AKTIF' } })
     : null
 
-  const settingsList = await prisma.setting.findMany({
-    where: {
-      key: { in: ['wifi_ssid', 'wifi_password'] }
-    }
-  })
+  const [settingsList, info] = await Promise.all([
+    prisma.setting.findMany({
+      where: {
+        key: { in: ['wifi_ssid', 'wifi_password'] }
+      }
+    }),
+    infoKos(),
+  ])
   const wifiSsid = settingsList.find(s => s.key === 'wifi_ssid')?.value || 'Belum diatur'
   const wifiPassword = settingsList.find(s => s.key === 'wifi_password')?.value || 'Belum diatur'
 
@@ -320,16 +325,11 @@ export default async function ProfilPenghuniPage() {
             <h2 style={{ fontSize: '15px', color: '#111827', margin: '0 0 16px 0', borderBottom: '1px solid #e5e7eb', paddingBottom: '12px', fontWeight: 'bold' }}>
               📜 Tata Tertib & Peraturan Kos
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
-              <div>
-                <h4 style={{ margin: '0 0 4px 0', color: '#111827', fontWeight: 'bold' }}>🌙 Kebijakan Jam Malam Tamu</h4>
-                <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>Tamu non-penghuni/lawan jenis di area kamar maksimal pukul 22.00 WITA demi kenyamanan bersama.</p>
-              </div>
-              <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px' }}>
-                <h4 style={{ margin: '0 0 4px 0', color: '#111827', fontWeight: 'bold' }}>🧹 Kebersihan & Fasilitas Bersama</h4>
-                <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>Wajib menjaga kebersihan dapur bersama, membuang sampah pada tempatnya, dan merawat fasilitas unit.</p>
-              </div>
-            </div>
+            <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: '#374151', lineHeight: '1.5' }}>
+              {info.aturan.map((aturan, indeks) => (
+                <li key={indeks}>{aturan}</li>
+              ))}
+            </ul>
           </div>
 
         </div>
