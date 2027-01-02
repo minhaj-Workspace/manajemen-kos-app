@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import DaftarKamarTersedia from '@/components/DaftarKamarTersedia'
+import { filterTagihanPenghuni, STATUS_INVOICE_AKTIF } from '@/lib/tagihan'
 
 export default async function PortalPenghuniBerandaPage() {
   const cookieStore = await cookies()
@@ -19,20 +20,25 @@ export default async function PortalPenghuniBerandaPage() {
     include: {
       kamar: { 
         include: { 
-          invoices: { orderBy: { jatuhTempo: 'desc' } },
           maintenances: { orderBy: { createdAt: 'desc' }, take: 3 }
         } 
       },
-      kontrak: { orderBy: { createdAt: 'desc' }, take: 3 }
+      kontrak: {
+        where: { status: { in: ['AKTIF', 'PENDING'] } },
+        orderBy: { createdAt: 'desc' }
+      }
     }
   })
 
   // Akun baru (atau sudah check-out) melihat daftar kamar, bukan dialihkan berputar-putar
   if (!penghuni?.kamarId) return <DaftarKamarTersedia />
 
-  const daftarInvoice = penghuni.kamar?.invoices || []
-  const tagihanAktif = daftarInvoice.find(inv => inv.status !== 'LUNAS')
-  const kontrakAktif = penghuni.kontrak[0]
+  // Tagihan belum selesai dengan jatuh tempo paling dekat
+  const tagihanAktif = await prisma.invoice.findFirst({
+    where: { AND: [filterTagihanPenghuni(penghuni), { status: { in: STATUS_INVOICE_AKTIF } }] },
+    orderBy: { jatuhTempo: 'asc' }
+  })
+  const kontrakAktif = penghuni.kontrak.find(k => k.status === 'AKTIF') ?? penghuni.kontrak[0]
   const daftarTiket = penghuni.kamar?.maintenances || []
 
   // Logika Hitung Sisa Hari Menuju Jatuh Tempo

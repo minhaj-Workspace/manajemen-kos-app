@@ -3,6 +3,12 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import BelumPunyaKamar from '@/components/BelumPunyaKamar'
 import Link from 'next/link'
+import {
+  ambilBulanMulaiDiskon,
+  filterTagihanPenghuni,
+  formatTanggal,
+  STATUS_INVOICE_AKTIF,
+} from '@/lib/tagihan'
 import { FormUnggahBukti } from './FormUnggahBukti'
 
 export default async function KeuanganPenghuniPage() {
@@ -18,11 +24,7 @@ export default async function KeuanganPenghuniPage() {
   const penghuni = await prisma.penghuni.findUnique({
     where: { userId: idUser },
     include: { 
-      kamar: { 
-        include: { 
-          invoices: { orderBy: { jatuhTempo: 'desc' } } 
-        } 
-      },
+      kamar: true,
       kontrak: {
         orderBy: { createdAt: 'desc' },
         take: 1
@@ -35,11 +37,25 @@ export default async function KeuanganPenghuniPage() {
   const settingProperti = await prisma.setting.findUnique({ where: { key: 'nama_properti' } })
   const namaProperti = settingProperti?.value || 'Gau Deceng Property'
 
-  const daftarInvoice = penghuni.kamar?.invoices || []
+  const [daftarInvoice, mulaiDiskon] = await Promise.all([
+    prisma.invoice.findMany({
+      where: filterTagihanPenghuni(penghuni),
+      orderBy: [{ jatuhTempo: 'asc' }, { id: 'asc' }],
+    }),
+    ambilBulanMulaiDiskon(),
+  ])
   
   // Memisahkan tagihan berdasarkan status untuk kejelasan visual
-  const tagihanAktif = daftarInvoice.filter(inv => inv.status !== 'LUNAS')
-  const riwayatLunas = daftarInvoice.filter(inv => inv.status === 'LUNAS')
+  // Yang perlu dibayar sekarang: sedang diverifikasi, jatuh tempo dalam 7 hari, atau tagihan terdekat.
+  // Bulan-bulan berikutnya dikumpulkan terpisah agar tidak terlihat seperti tunggakan.
+  const semuaBelumSelesai = daftarInvoice.filter(inv => STATUS_INVOICE_AKTIF.includes(inv.status))
+  const batasDekat = new Date()
+  batasDekat.setDate(batasDekat.getDate() + 7)
+  const perluSekarang = (inv: (typeof semuaBelumSelesai)[number], urutan: number) =>
+    urutan === 0 || inv.status === 'MENUNGGU_VERIFIKASI' || inv.jatuhTempo <= batasDekat
+  const tagihanAktif = semuaBelumSelesai.filter(perluSekarang)
+  const tagihanMendatang = semuaBelumSelesai.filter((inv, i) => !perluSekarang(inv, i))
+  const riwayatLunas = daftarInvoice.filter(inv => inv.status === 'LUNAS').reverse()
 
   // Informasi Pendukung (Estimasi Diskon / Kamar / Deposit jika relevan)
   const infoKamar = penghuni.kamar
@@ -58,7 +74,7 @@ export default async function KeuanganPenghuniPage() {
           <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', padding: '10px 18px', borderRadius: '8px', fontSize: '13px', color: '#067647', fontWeight: 'bold', display: 'flex', flexDirection: 'column', gap: '2px', alignItems: 'flex-end' }}>
             <span>{namaProperti} • Unit {infoKamar.nomorKamar}</span>
             <span style={{ fontSize: '11px', color: '#4b5563', fontWeight: 'normal' }}>
-              Tarif Dasar: Rp {infoKamar.harga.toLocaleString('id-ID')} {infoKamar.hargaTertib ? `| Diskon Tertib (Bulan 2+): Rp ${infoKamar.hargaTertib.toLocaleString('id-ID')}` : ''}
+              Tarif Dasar: Rp {infoKamar.harga.toLocaleString('id-ID')} {infoKamar.hargaTertib ? `| Diskon Sewa (mulai bulan ke-${mulaiDiskon}): Rp ${infoKamar.hargaTertib.toLocaleString('id-ID')}` : ''}
             </span>
           </div>
         )}
@@ -93,8 +109,11 @@ export default async function KeuanganPenghuniPage() {
                       <span style={{ fontSize: '10px', color: '#4b5563', textTransform: 'uppercase', fontWeight: 'bold' }}>Nominal Kewajiban</span>
                       <h3 style={{ fontSize: '22px', margin: '2px 0 4px 0', color: '#111827', fontWeight: 'bold' }}>Rp {inv.jumlah.toLocaleString('id-ID')}</h3>
                       <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>
-                        Jatuh Tempo: {new Date(inv.jatuhTempo).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                        Jatuh Tempo: {formatTanggal(inv.jatuhTempo)}
                       </p>
+                      {inv.keterangan && (
+                        <p style={{ margin: '2px 0 0 0', color: '#4b5563', fontSize: '12px' }}>{inv.keterangan}</p>
+                      )}
                     </div>
                     <span style={{ backgroundColor: '#f2f4f7', border: '1px solid #d0d5dd', padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 'bold', color: isMenungguVerifikasi ? '#93370d' : '#b42318' }}>
                       {inv.status.replace('_', ' ')}
@@ -122,6 +141,25 @@ export default async function KeuanganPenghuniPage() {
                 </div>
               )
             })
+          )}
+
+          {tagihanMendatang.length > 0 && (
+            <details style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '16px 20px' }}>
+              <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 'bold', color: '#374151' }}>
+                Jadwal bulan berikutnya ({tagihanMendatang.length}), boleh dibayar lebih awal
+              </summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '14px' }}>
+                {tagihanMendatang.map(inv => (
+                  <div key={inv.id} style={{ borderTop: '1px solid #e5e7eb', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <p style={{ margin: 0, fontSize: '13px', color: '#111827' }}>
+                      <strong>Rp {inv.jumlah.toLocaleString('id-ID')}</strong> • Jatuh tempo {formatTanggal(inv.jatuhTempo)}
+                      {inv.keterangan ? ` • ${inv.keterangan}` : ''}
+                    </p>
+                    <FormUnggahBukti invoiceId={inv.id} />
+                  </div>
+                ))}
+              </div>
+            </details>
           )}
         </div>
 
@@ -156,7 +194,7 @@ export default async function KeuanganPenghuniPage() {
                         <p style={{ margin: '2px 0 0 0', color: '#4b5563', fontSize: '11px' }}>Unit {infoKamar?.nomorKamar}</p>
                       </td>
                       <td style={{ padding: '14px 16px', color: '#374151' }}>
-                        {inv.tanggalBayar ? new Date(inv.tanggalBayar).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                        {inv.tanggalBayar ? formatTanggal(inv.tanggalBayar, 'short') : '-'}
                       </td>
                       <td style={{ padding: '14px 16px', color: '#067647', fontWeight: 'bold' }}>
                         Rp {inv.jumlah.toLocaleString('id-ID')}

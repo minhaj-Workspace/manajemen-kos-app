@@ -64,6 +64,10 @@ async function tambahPenghuniAction(formData: FormData) {
       }
 
       if (isAkunUtama) {
+        // Termasuk kamar yang baru di-booking orang lain: tidak boleh ada dua penyewa utama
+        const sudahAdaUtama = await tx.penghuni.count({ where: { kamarId, isAkunUtama: true } })
+        if (sudahAdaUtama > 0) throw new GalatPenghuni('kamar-terisi')
+
         // Kunci kamar secara aman: jangan menimpa kamar yang sudah TERISI oleh penghuni utama lain
         const terkunci = await tx.kamar.updateMany({
           where: { id: kamarId, status: { in: ['TERSEDIA', 'BOOKING'] } },
@@ -243,7 +247,7 @@ async function checkOutPenghuniAction(formData: FormData) {
 const PESAN_GALAT: Record<string, string> = {
   data: 'Isian belum lengkap. Periksa nama, nomor WhatsApp, dan pilihan kamar.',
   kamar: 'Kamar tersebut sedang tidak bisa disewakan.',
-  'kamar-terisi': 'Kamar ini sudah terisi. Untuk menambah anggota kamar, pilih peran "Penghuni Pendamping".',
+  'kamar-terisi': 'Kamar ini sudah terisi atau sedang di-booking. Untuk menambah anggota kamar, pilih peran "Penghuni Pendamping".',
   'ktp-besar': 'Ukuran foto KTP terlalu besar (maksimal 2 MB).',
   checkout: 'Proses check-out gagal. Silakan coba lagi.',
   gagal: 'Pendaftaran penghuni gagal disimpan. Silakan coba lagi.',

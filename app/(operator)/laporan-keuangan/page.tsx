@@ -126,7 +126,7 @@ export default async function LaporanKeuanganPage({ searchParams }: PageProps) {
 
   const semuaInvoiceTagihan = await prisma.invoice.findMany()
   const totalBelumLunas = semuaInvoiceTagihan
-    .filter((inv) => inv.status !== 'LUNAS')
+    .filter((inv) => inv.status === 'BELUM_LUNAS' || inv.status === 'MENUNGGU_VERIFIKASI')
     .reduce((acc, inv) => acc + inv.jumlah, 0)
 
   const semuaPengeluaranRutinDB = await prisma.pengeluaran.findMany()

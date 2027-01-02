@@ -21,7 +21,7 @@ async function bayarTagihanAction(formData: FormData) {
   await prisma.invoice.updateMany({
     where: {
       id: invoiceId,
-      status: { not: 'LUNAS' },
+      status: { in: ['BELUM_LUNAS', 'MENUNGGU_VERIFIKASI'] },
       OR: [{ penghuniId: penghuni.id }, ...(penghuni.kamarId ? [{ kamarId: penghuni.kamarId }] : [])]
     },
     data: {
@@ -73,7 +73,7 @@ export default async function PembayaranPenghuniPage() {
   })
 
   // Pemfilteran status menggunakan Enum 'LUNAS'
-  const tagihanAktif = semuaTagihan.filter((inv) => inv.status !== 'LUNAS')
+  const tagihanAktif = semuaTagihan.filter((inv) => inv.status === 'BELUM_LUNAS' || inv.status === 'MENUNGGU_VERIFIKASI')
   const riwayatLunas = semuaTagihan.filter((inv) => inv.status === 'LUNAS')
 
   const nomorKamarTeks = penghuni.kamar?.nomorKamar || '-'

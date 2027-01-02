@@ -23,14 +23,16 @@ export async function ambilBulanMulaiDiskon(
 }
 
 // Tambah bulan tanpa melompat ke bulan berikutnya (mis. 31 Jan + 1 bln -> 28/29 Feb)
+// Dihitung menurut kalender WITA, supaya hasilnya sama di laptop maupun di server Vercel (UTC).
 export function tambahBulanAman(tanggal: Date, tambah: number): Date {
-  const hasil = new Date(tanggal.getTime())
-  const hariAsli = hasil.getDate()
-  hasil.setDate(1)
-  hasil.setMonth(hasil.getMonth() + tambah)
-  const hariMaks = new Date(hasil.getFullYear(), hasil.getMonth() + 1, 0).getDate()
-  hasil.setDate(Math.min(hariAsli, hariMaks))
-  return hasil
+  const SELISIH_WITA = 8 * 60 * 60 * 1000
+  const hasil = new Date(tanggal.getTime() + SELISIH_WITA)
+  const hariAsli = hasil.getUTCDate()
+  hasil.setUTCDate(1)
+  hasil.setUTCMonth(hasil.getUTCMonth() + tambah)
+  const hariMaks = new Date(Date.UTC(hasil.getUTCFullYear(), hasil.getUTCMonth() + 1, 0)).getUTCDate()
+  hasil.setUTCDate(Math.min(hariAsli, hariMaks))
+  return new Date(hasil.getTime() - SELISIH_WITA)
 }
 
 // Baca tanggal dari input <input type="date"> (format YYYY-MM-DD) dalam zona WITA (UTC+8)
@@ -191,4 +193,30 @@ export async function buatTagihanPerBulan(
 
   await tx.invoice.createMany({ data: daftar })
   return daftar
+}
+
+// Tampilkan tanggal menurut WITA
+export function formatTanggal(tanggal: Date, bulan: 'short' | 'long' = 'long'): string {
+  return tanggal.toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Makassar',
+    day: 'numeric',
+    month: bulan,
+    year: 'numeric',
+  })
+}
+
+// Tagihan yang boleh dilihat dan dibayar penghuni: miliknya sendiri, plus tagihan
+// teman sekamar yang masih tinggal di sana. Tagihan penghuni lama kamar itu tidak ikut.
+export function filterTagihanPenghuni(penghuni: {
+  id: number
+  kamarId: number | null
+}): Prisma.InvoiceWhereInput {
+  if (!penghuni.kamarId) return { penghuniId: penghuni.id }
+  return {
+    OR: [
+      { penghuniId: penghuni.id },
+      { penghuni: { kamarId: penghuni.kamarId } },
+      { penghuniId: null, kamarId: penghuni.kamarId },
+    ],
+  }
 }

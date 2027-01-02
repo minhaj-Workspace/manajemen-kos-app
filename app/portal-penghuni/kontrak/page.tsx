@@ -3,6 +3,7 @@ import { ambilSesi, wajibPenghuni } from '@/lib/akses'
 import {
   ambilBulanMulaiDiskon,
   buatTagihanPerBulan,
+  formatTanggal,
   formatTanggalInput,
   hitungBulanAwalPerpanjangan,
   parseTanggalInput,
@@ -132,6 +133,12 @@ async function prosesKontrakAction(formData: FormData) {
           metodePembayaran: 'Transfer Bank / QRIS',
         })
       } else if (penghuni && penghuni.kamarId && penghuni.kamar) {
+        // Satu pengajuan dalam satu waktu, supaya tagihan tidak terbit dobel
+        const masihPending = await tx.kontrak.count({
+          where: { penghuniId: penghuni.id, status: 'PENDING' },
+        })
+        if (masihPending > 0) throw new GalatKontrak('sudah')
+
         if (jenisPengajuan === 'PINDAH_KAMAR') {
           if (kamarId === penghuni.kamarId) throw new GalatKontrak('kamar-sama')
 
@@ -308,10 +315,23 @@ async function batalkanPengajuanAction(formData: FormData) {
 
       if (sisaKontrakBerjalan === 0) {
         if (penghuni.kamarId === kontrak.kamarId) {
+          // Batal pindah kamar: kembalikan ke kamar dari kontrak yang masih aktif
+          const kontrakLama = await tx.kontrak.findFirst({
+            where: { penghuniId: penghuni.id, status: 'AKTIF' },
+            orderBy: { tanggalMulai: 'desc' },
+          })
           await tx.penghuni.update({
             where: { id: penghuni.id },
-            data: { kamarId: null, isAkunUtama: false },
+            data: kontrakLama
+              ? { kamarId: kontrakLama.kamarId }
+              : { kamarId: null, isAkunUtama: false },
           })
+          if (kontrakLama) {
+            await tx.kamar.updateMany({
+              where: { id: kontrakLama.kamarId, status: 'TERSEDIA' },
+              data: { status: 'TERISI' },
+            })
+          }
         }
 
         const sisaPenghuni = await tx.penghuni.count({ where: { kamarId: kontrak.kamarId } })
@@ -413,16 +433,8 @@ export default async function KontrakPenghuniPage({
   if (kontrakBerjalan) {
     const tglMulai = new Date(kontrakBerjalan.tanggalMulai)
     const tglSelesai = tambahBulanAman(tglMulai, kontrakBerjalan.durasiBulan || 1)
-    tanggalMulaiFormatted = tglMulai.toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    })
-    tanggalSelesaiFormatted = tglSelesai.toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    })
+    tanggalMulaiFormatted = formatTanggal(tglMulai)
+    tanggalSelesaiFormatted = formatTanggal(tglSelesai)
   }
 
   return (
@@ -669,11 +681,7 @@ export default async function KontrakPenghuniPage({
                         </div>
                         <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>
                           Kamar {k.kamar.nomorKamar} • {k.durasiBulan} Bulan • Mulai{' '}
-                          {new Date(k.tanggalMulai).toLocaleDateString('id-ID', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
+                          {formatTanggal(k.tanggalMulai, 'short')}
                         </p>
                       </div>
                       {bisaBatal ? (

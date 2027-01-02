@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { simpanBerkas } from '@/lib/berkas'
 import { penghuniSaya } from '@/lib/akses'
+import { filterTagihanPenghuni } from '@/lib/tagihan'
 import { revalidatePath } from 'next/cache'
 
 export async function uploadBuktiBayarAction(formData: FormData) {
@@ -27,8 +28,8 @@ export async function uploadBuktiBayarAction(formData: FormData) {
     const hasil = await prisma.invoice.updateMany({
       where: {
         id: invoiceId,
-        status: { not: 'LUNAS' },
-        OR: [{ penghuniId: penghuni.id }, ...(penghuni.kamarId ? [{ kamarId: penghuni.kamarId }] : [])]
+        status: { in: ['BELUM_LUNAS', 'MENUNGGU_VERIFIKASI'] },
+        AND: [filterTagihanPenghuni(penghuni)]
       },
       data: {
         buktiBayarUrl: fileDataUrl,
